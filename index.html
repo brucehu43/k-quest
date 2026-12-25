@@ -15,35 +15,12 @@
   <!-- 內嵌 Data URI SVG 圖示 (深海藍與電光紫漸層 + 金色 한 字樣) -->
   <link id="appIcon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230B0F1A'/%3E%3Cstop offset='50%25' stop-color='%231E2742'/%3E%3Cstop offset='100%25' stop-color='%238B5CF6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='24' y='24' width='464' height='464' rx='96' fill='none' stroke='%2338BDF8' stroke-opacity='0.45' stroke-width='12'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='260' fill='%23F59E0B'%3E%ED%95%9C%3C/text%3E%3Ctext x='50%25' y='83%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='56' fill='%2338BDF8'%3EK-QUEST%3C/text%3E%3C/svg%3E" />
   <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind 已預先編譯成本機檔案，離線也有完整樣式 -->
+  <link rel="stylesheet" href="./styles.css" />
   <!-- Google Fonts: Inter, Noto Sans TC, Noto Sans KR -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Noto Sans TC"', '"Inter"', '"Noto Sans KR"', 'sans-serif'],
-            kr: ['"Noto Sans KR"', 'sans-serif'],
-          },
-          colors: {
-            abyss: '#0B0F1A',
-            midnight: '#111728',
-            indigoCard: '#151B2E',
-            indigoLight: '#1E2742',
-            azure: '#3B82F6',
-            skyGlow: '#38BDF8',
-            violetGlow: '#8B5CF6',
-            amberGold: '#F59E0B',
-            coralRed: '#F43F5E',
-          }
-        }
-      }
-    }
-  </script>
   <style>
     body {
       background: radial-gradient(circle at 15% 15%, #1A2140 0%, #0B0F1A 55%, #070A12 100%);
@@ -138,12 +115,19 @@
       animation: floatUp 0.9s ease-out forwards;
     }
 
-    #writeCanvas {
-      touch-action: none;
-      cursor: crosshair;
-      background-color: #0E1424;
-      border-radius: 1rem;
-    }
+    /* 手寫板：下層範字、上層筆跡 */
+    .write-board { position: relative; width: min(300px, 78vw); aspect-ratio: 1; margin: 0 auto; border-radius: 1rem; background-color: #0E1424; border: 2px solid rgba(56, 189, 248, 0.45);
+      background-image: linear-gradient(rgba(148,163,184,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.14) 1px, transparent 1px); background-size: 50% 50%; background-position: -1px -1px; overflow: hidden; }
+    .write-board canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #writeCanvas { touch-action: none; cursor: crosshair; }
+
+    /* 筆順動畫 */
+    @keyframes strokeDraw { to { stroke-dashoffset: 0; } }
+    .stroke-anim { stroke-dasharray: 260; stroke-dashoffset: 260; animation: strokeDraw .7s ease-out forwards; }
+
+    #romSelect { padding-right: 1.6rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23C4B5FD' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .6rem center; background-size: .75rem; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .stroke-anim { stroke-dashoffset: 0; } }
 
     /* 自訂捲軸 */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -156,1293 +140,833 @@
 
   <!-- ==================== 頂部 HUD 狀態列 ==================== -->
   <header class="sticky top-0 z-40 glass-panel border-t-0 border-x-0 border-b border-indigoLight/80">
-    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- 品牌 Logo -->
-      <button onclick="app.goHome()" class="flex items-center gap-2.5 group text-left focus:outline-none">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-azure via-violetGlow to-amberGold flex items-center justify-center shadow-lg shadow-azure/30 group-hover:scale-105 transition-transform">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <button data-act="goHome" aria-label="回首頁" class="flex items-center gap-2.5 group text-left">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-azure via-violetGlow to-amberGold flex items-center justify-center shadow-lg shadow-azure/30 group-hover:scale-105 transition-transform">
           <span class="font-kr font-black text-white text-xl">한</span>
         </div>
-        <div>
-          <div class="font-black text-base sm:text-lg tracking-wide bg-gradient-to-r from-skyGlow via-white to-violetGlow bg-clip-text text-transparent">
-            K-Quest 韓語冒險
-          </div>
-          <div class="text-[11px] text-slate-400 hidden sm:block">聽 · 說 · 讀 · 寫 RPG 學習引擎</div>
+        <div class="hidden sm:block">
+          <div class="font-black text-lg tracking-wide bg-gradient-to-r from-skyGlow via-white to-violetGlow bg-clip-text text-transparent">K-Quest 韓語冒險</div>
+          <div class="text-[11px] text-slate-400 hidden lg:block">聽 · 說 · 讀 · 寫 RPG 學習引擎</div>
         </div>
       </button>
 
-      <!-- 核心遊戲化 HUD 數值：等級、經驗條、愛心、連擊、金幣 -->
-      <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold">
-        <!-- 等級 + 經驗值條 -->
-        <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-indigoLight/90 border border-violetGlow/40">
-          <span class="text-violetGlow">Lv.<span id="hudLevel">1</span></span>
-          <div class="w-12 sm:w-16 h-2 bg-abyss rounded-full overflow-hidden">
-            <div id="hudXpBar" class="h-full bg-gradient-to-r from-azure via-skyGlow to-amberGold rounded-full transition-all duration-300" style="width: 0%"></div>
-          </div>
+      <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+        <div class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl bg-indigoLight/90 border border-violetGlow/40" title="等級與經驗值">
+          <span class="text-violet-300">Lv.<span id="hudLevel">1</span></span>
+          <div class="w-9 sm:w-14 h-2 bg-abyss rounded-full overflow-hidden"><div id="hudXpBar" class="h-full bg-gradient-to-r from-azure via-skyGlow to-amberGold rounded-full transition-all duration-300" style="width:0%"></div></div>
           <span class="text-skyGlow text-[11px]" id="hudXP">0</span>
         </div>
-        <!-- 連擊數 -->
-        <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigoLight/90 border border-amberGold/30 text-amberGold" title="目前連擊數 Combo">
-          <span>🔥</span>
-          <span id="hudCombo">0</span>
-        </div>
-        <!-- 金幣 -->
-        <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigoLight/90 border border-amberGold/40 text-amberGold" title="冒險金幣">
-          <span>🪙</span>
-          <span id="hudCoins">0</span>
-        </div>
-        <!-- 愛心生命值 -->
-        <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigoLight/90 border border-coralRed/40 text-coralRed" title="愛心生命值">
-          <span>❤️</span>
-          <span id="hudHearts">5</span>
-        </div>
+        <div class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-indigoLight/90 border border-amberGold/30 text-amberGold" title="目前連擊數"><span>🔥</span><span id="hudCombo">0</span></div>
+        <div class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-indigoLight/90 border border-amberGold/40 text-amberGold" title="冒險金幣"><span>🪙</span><span id="hudCoins">0</span></div>
+        <div class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-indigoLight/90 border border-coralRed/40 text-rose-300" title="愛心"><span>❤️</span><span id="hudHearts">5</span></div>
       </div>
 
-      <!-- 工具列：安裝到手機、40音速查卡 & 語言切換器 -->
-      <div class="flex items-center gap-2">
-        <button id="installAppBtn" onclick="app.promptInstall()" class="px-3 py-1.5 rounded-xl bg-amberGold/20 hover:bg-amberGold/30 border border-amberGold/50 text-amberGold text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5">
-          <span>📲</span>
-          <span class="hidden sm:inline">安裝到手機</span>
-        </button>
-
-        <button onclick="app.openHangulModal()" class="px-3 py-1.5 rounded-xl bg-indigoLight hover:bg-azure/25 border border-skyGlow/35 text-skyGlow text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5">
-          <span>🔤</span>
-          <span class="hidden sm:inline">40音速查卡</span>
-        </button>
-
-        <div class="relative">
-          <select id="languageSwitcher" onchange="app.switchLanguage(this.value)" aria-label="切換學習語言"
-            class="appearance-none cursor-pointer pl-3 pr-8 py-1.5 rounded-xl bg-indigoLight border border-violetGlow/45 text-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-skyGlow">
-            <option value="ko">🇰🇷 韓文 (遊玩中)</option>
-            <option value="ja">🇯🇵 日文 (擴充預覽)</option>
-            <option value="en">🇺🇸 英文 (擴充預覽)</option>
+      <div id="toolbar" class="flex items-center gap-1.5 sm:gap-2 w-full lg:w-auto whitespace-nowrap text-xs sm:text-sm">
+        <button id="installAppBtn" data-act="promptInstall" class="px-2.5 py-2 bg-amberGold/20 hover:bg-amberGold/30 border border-amberGold/50 text-amberGold rounded-xl font-bold transition-colors">📲 安裝</button>
+        <button id="hangulBtn" data-act="openHangulModal" class="px-2.5 py-2 bg-indigoLight hover:bg-azure/25 border border-skyGlow/35 text-skyGlow rounded-xl font-bold transition-colors">🔤 40音</button>
+        <button id="reviewBtn" data-act="startReview" class="px-2.5 py-2 bg-violetGlow/20 hover:bg-violetGlow/35 border border-violetGlow/50 text-violet-200 rounded-xl font-bold transition-colors">🧠 複習<span id="hudDue" class="hidden ml-1 px-1.5 rounded-full bg-coralRed text-white text-[11px]">0</span></button>
+        <select id="romSelect" data-rom-select aria-label="羅馬拼音顯示模式" class="appearance-none cursor-pointer rounded-xl bg-indigoLight border border-violetGlow/45 text-white font-semibold min-w-0 flex-1 lg:flex-none px-2.5 py-2 text-xs sm:text-sm">
+            <option value="auto">拼音：自動漸隱</option>
+            <option value="always">拼音：全程顯示</option>
+            <option value="never">拼音：全程純韓文</option>
           </select>
-          <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-violetGlow text-xs">▼</span>
-        </div>
       </div>
     </div>
   </header>
 
-  <!-- ==================== 主內容區 ==================== -->
-  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-5">
 
     <!-- 1. 首頁 / 冒險地圖 -->
-    <section id="viewHome" class="space-y-8">
-      <!-- 歡迎橫幅 -->
-      <div class="glass-panel rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+    <section id="viewHome" class="space-y-4">
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 relative overflow-hidden">
         <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-violetGlow/20 blur-3xl pointer-events-none"></div>
-        <div class="absolute -left-10 -bottom-10 w-48 h-48 rounded-full bg-azure/20 blur-3xl pointer-events-none"></div>
-        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div class="space-y-2.5 max-w-xl">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-azure/20 border border-skyGlow/30 text-skyGlow text-xs font-bold tracking-wider">
-              <span>✨ ACTIVE PACK</span>
-              <span>한국어 · Korean</span>
+        <div class="relative z-10 grid md:grid-cols-[1fr_250px] gap-5 md:items-center">
+          <div class="space-y-3 min-w-0">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">開啟你的 <span class="bg-gradient-to-r from-skyGlow via-violetGlow to-amberGold bg-clip-text text-transparent">韓語冒險旅程</span></h1>
+              <p class="text-slate-300 text-sm mt-1.5">6 章 24 關，從 40 音練到 TOPIK I。</p>
             </div>
-            <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-              開啟你的 <span class="bg-gradient-to-r from-skyGlow via-violetGlow to-amberGold bg-clip-text text-transparent">韓語冒險旅程</span>
-            </h1>
-            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
-              透過 RPG 關卡自然掌握韓文「聽、說、讀、寫」！內建雙引擎真實語音播放、Web Audio 遊戲音效與 <code class="px-1.5 py-0.5 rounded bg-abyss/80 text-skyGlow text-xs">LANGUAGE_PACKS</code> 多語言擴充架構。
-            </p>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1.5"><span class="text-slate-300">已掌握 <span id="masteredCount" class="text-skyGlow">0</span> / <span id="totalCount">312</span> 題</span><span id="masteredPct" class="text-skyGlow">0%</span></div>
+              <div class="h-3 bg-indigoLight rounded-full overflow-hidden"><div id="masteredBar" class="h-full bg-gradient-to-r from-azure via-skyGlow to-violetGlow rounded-full transition-all duration-500" style="width:0%"></div></div>
+            </div>
           </div>
-          <!-- 等級進度卡片 -->
-          <div class="bg-abyss/70 border border-indigoLight rounded-2xl p-4 sm:p-5 min-w-[230px] space-y-2">
-            <div class="flex justify-between items-center text-xs font-bold">
-              <span class="text-slate-400">升級進度</span>
-              <span class="text-amberGold" id="homeLevelText">Lv.1 → Lv.2</span>
+          <div class="grid grid-cols-2 md:grid-cols-1 gap-x-4 gap-y-3 bg-abyss/70 border border-indigoLight rounded-2xl p-4">
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1.5"><span class="text-slate-400">今日目標</span><span class="text-amberGold"><span id="dailyCount">0</span> / 10 題</span></div>
+              <div class="h-2.5 bg-indigoLight rounded-full overflow-hidden"><div id="dailyBar" class="h-full bg-amberGold rounded-full transition-all duration-500" style="width:0%"></div></div>
             </div>
-            <div class="w-full h-3 bg-indigoLight rounded-full overflow-hidden">
-              <div id="homeXpBar" class="h-full bg-gradient-to-r from-azure via-skyGlow to-amberGold rounded-full transition-all duration-500" style="width: 0%"></div>
-            </div>
-            <div class="flex justify-between text-[11px] text-slate-400">
-              <span id="homeXpDetail">0 / 100 XP</span>
-              <span id="homeTotalStars" class="text-amberGold font-semibold">★ 0 / 12</span>
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1.5"><span class="text-slate-400">總星數</span><span id="homeTotalStars" class="text-amberGold">★ 0 / 72</span></div>
+              <div class="h-2.5 bg-indigoLight rounded-full overflow-hidden"><div id="starsBar" class="h-full bg-violetGlow rounded-full transition-all duration-500" style="width:0%"></div></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 關卡路線標題 -->
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
-          <span>🗺️</span>
-          <span>首爾冒險路線</span>
-        </h2>
-        <div class="flex items-center gap-2">
-          <button onclick="app.openArchModal()" class="text-xs px-3 py-1.5 rounded-lg bg-indigoLight/80 hover:bg-violetGlow/25 border border-violetGlow/30 text-violetGlow font-semibold transition-colors">
-            🧩 多語言架構
-          </button>
-          <button onclick="app.openResetModal()" class="text-xs px-3 py-1.5 rounded-lg bg-indigoLight/80 hover:bg-coralRed/20 border border-coralRed/30 text-coralRed font-semibold transition-colors">
-            ↺ 重設進度
-          </button>
-        </div>
-      </div>
+      <button id="srsCard" data-act="startReview" class="w-full text-left glass-panel glass-card-hover rounded-2xl p-4 flex items-center gap-4">
+        <span class="w-11 h-11 rounded-xl bg-violetGlow/25 border border-violetGlow/50 flex items-center justify-center text-2xl shrink-0">🧠</span>
+        <span class="flex-1 min-w-0">
+          <span class="block font-black text-white text-sm sm:text-base">錯題複習庫（待複習 <span id="dueCount" class="text-amberGold">0</span> 題）</span>
+          <span id="srsDesc" class="block text-xs text-slate-300 mt-0.5"></span>
+        </span>
+        <span id="srsCta" class="px-3 py-2 rounded-xl bg-violetGlow/25 text-violet-200 text-xs font-black shrink-0">開始複習</span>
+      </button>
 
-      <!-- 四大核心關卡網格 -->
-      <div id="stageGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
-    </section>
+      <div id="chapterTabs" role="tablist" aria-label="章節" class="grid grid-cols-6 gap-1.5 sm:gap-2"></div>
 
-    <!-- 2. 遊戲挑戰畫面 -->
-    <section id="viewGame" class="hidden space-y-5">
-      <div class="flex items-center gap-3 sm:gap-4">
-        <button onclick="app.goHome()" class="w-10 h-10 rounded-xl bg-indigoCard hover:bg-indigoLight border border-indigoLight flex items-center justify-center text-slate-300 hover:text-white transition-colors shrink-0" title="返回地圖">
-          ✕
-        </button>
-        <div class="flex-1 h-4 bg-indigoCard border border-indigoLight rounded-full overflow-hidden p-0.5">
-          <div id="quizProgressBar" class="h-full bg-gradient-to-r from-azure via-skyGlow to-violetGlow rounded-full transition-all duration-400" style="width: 0%"></div>
-        </div>
-        <div class="text-xs sm:text-sm font-bold text-slate-300 shrink-0" id="quizStepText">1 / 4</div>
-      </div>
+      <div id="chapterHead" class="px-1"></div>
 
-      <div id="quizCard" class="glass-panel rounded-3xl p-5 sm:p-8 space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div id="modeBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-azure/20 border border-skyGlow/40 text-skyGlow text-xs font-bold">
-            🎧 聽力挑戰
-          </div>
-          <div id="stageMiniTitle" class="text-xs text-slate-400 font-semibold">關卡 1：首爾機場入境</div>
-        </div>
+      <div id="stageGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4"></div>
 
-        <div id="questionArea" class="space-y-6 min-h-[260px] flex flex-col justify-center"></div>
-
-        <!-- 回饋橫幅 (答對藍金 / 答錯珊瑚紅) -->
-        <div id="feedbackBanner" class="hidden rounded-2xl p-4 sm:p-5 border transition-all">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-start gap-3">
-              <div id="feedbackIcon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"></div>
-              <div>
-                <div id="feedbackTitle" class="font-black text-base sm:text-lg"></div>
-                <div id="feedbackDesc" class="text-xs sm:text-sm text-slate-200 mt-0.5"></div>
-              </div>
-            </div>
-            <button id="nextQuestionBtn" onclick="app.nextQuestion()" class="px-6 py-3 rounded-xl font-black text-sm text-white shrink-0">
-              下一題 →
-            </button>
-          </div>
-        </div>
+      <div class="flex flex-wrap items-center gap-2 pt-2 text-xs">
+        <button data-act="openArchModal" class="px-3 py-2 rounded-lg bg-indigoLight/80 hover:bg-violetGlow/25 border border-violetGlow/30 text-violet-300 font-semibold">🌍 其他語言預覽</button>
+        <button data-act="openResetModal" class="px-3 py-2 rounded-lg bg-indigoLight/80 hover:bg-coralRed/20 border border-coralRed/30 text-rose-300 font-semibold">↺ 重設進度</button>
+        <span class="text-slate-500 ml-auto">v2.0.0</span>
       </div>
     </section>
 
-    <!-- 3. 關卡結算畫面 -->
+    <!-- 2. 課前重點 -->
+    <section id="viewLesson" class="hidden">
+      <div class="glass-panel rounded-3xl p-5 sm:p-8 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div><div id="lessonNo" class="text-xs font-bold text-skyGlow"></div><h2 id="lessonTitle" class="text-xl sm:text-2xl font-black text-white mt-1"></h2></div>
+          <button data-act="goHome" class="px-3 py-2 rounded-xl bg-indigoLight text-slate-300 text-xs font-bold shrink-0">← 地圖</button>
+        </div>
+        <ul id="lessonPoints" class="space-y-2.5 text-sm text-slate-200 leading-relaxed"></ul>
+        <div>
+          <h3 class="text-sm font-bold text-amberGold mb-2">本關會用到的韓文（點一下聽發音）</h3>
+          <div id="lessonWords" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[38vh] overflow-y-auto pr-1"></div>
+        </div>
+        <button id="beginStageBtn" data-act="beginStage" class="btn-primary-game w-full py-3.5 rounded-xl text-white font-black">開始挑戰 13 題 →</button>
+      </div>
+    </section>
+
+    <!-- 3. 遊戲挑戰畫面 -->
+    <section id="viewGame" class="hidden space-y-3 sm:space-y-4">
+      <div class="flex items-center gap-3">
+        <button data-act="goHome" class="w-10 h-10 rounded-xl bg-indigoCard hover:bg-indigoLight border border-indigoLight flex items-center justify-center text-slate-300 hover:text-white shrink-0" aria-label="返回地圖">✕</button>
+        <div class="flex-1 h-4 bg-indigoCard border border-indigoLight rounded-full overflow-hidden p-0.5"><div id="quizProgressBar" class="h-full bg-gradient-to-r from-azure via-skyGlow to-violetGlow rounded-full transition-all" style="width:0%"></div></div>
+        <div class="text-xs sm:text-sm font-bold text-slate-300 shrink-0" id="quizStepText">1 / 13</div>
+      </div>
+      <div id="quizCard" class="glass-panel rounded-3xl p-4 sm:p-7 space-y-4 sm:space-y-5">
+        <div class="flex items-center justify-between gap-2">
+          <div id="modeBadge" class="shrink-0"></div>
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="stageMiniTitle" class="text-xs text-slate-400 font-semibold truncate"></div>
+            <button id="notesBtn" data-act="openNotes" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-indigoLight text-skyGlow text-xs font-bold">📘 重點</button>
+            <button id="romToggleBtn" data-act="cycleRomMode" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-indigoLight text-violet-300 text-xs font-bold" title="切換拼音模式"></button>
+          </div>
+        </div>
+        <div id="questionArea"></div>
+        <div id="feedbackBanner" class="hidden" role="status" aria-live="polite">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <div id="feedbackIcon"></div>
+              <div class="min-w-0"><div id="feedbackTitle"></div><div id="feedbackDesc" class="text-sm text-slate-200 mt-1 space-y-1"></div></div>
+            </div>
+            <button id="nextQuestionBtn" data-act="nextQuestion">下一題 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 結算畫面 -->
     <section id="viewResult" class="hidden">
       <div class="glass-panel rounded-3xl p-6 sm:p-10 text-center space-y-6 max-w-2xl mx-auto">
-        <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amberGold via-skyGlow to-violetGlow flex items-center justify-center text-4xl shadow-2xl shadow-amberGold/30">
-          🏆
-        </div>
-        <div class="space-y-2">
-          <h2 class="text-2xl sm:text-3xl font-black text-white">關卡完成！太棒了！</h2>
-          <p id="resultStageName" class="text-skyGlow font-semibold text-sm sm:text-base"></p>
-        </div>
-
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amberGold via-skyGlow to-violetGlow flex items-center justify-center text-4xl shadow-2xl shadow-amberGold/30">🏆</div>
+        <div class="space-y-2"><h2 id="resultTitle" class="text-2xl sm:text-3xl font-black text-white"></h2><p id="resultStageName" class="text-skyGlow font-semibold text-sm sm:text-base"></p></div>
         <div id="resultStars" class="flex justify-center gap-3 text-4xl"></div>
-
-        <div class="grid grid-cols-3 gap-3 sm:gap-4">
-          <div class="bg-abyss/70 border border-skyGlow/30 rounded-2xl p-4">
-            <div class="text-xs text-slate-400 font-semibold">獲得經驗值</div>
-            <div class="text-xl sm:text-2xl font-black text-skyGlow mt-1">+<span id="resXP">0</span> XP</div>
-          </div>
-          <div class="bg-abyss/70 border border-violetGlow/30 rounded-2xl p-4">
-            <div class="text-xs text-slate-400 font-semibold">正確率</div>
-            <div class="text-xl sm:text-2xl font-black text-violetGlow mt-1"><span id="resAcc">100</span>%</div>
-          </div>
-          <div class="bg-abyss/70 border border-amberGold/30 rounded-2xl p-4">
-            <div class="text-xs text-slate-400 font-semibold">獲得金幣</div>
-            <div class="text-xl sm:text-2xl font-black text-amberGold mt-1">+<span id="resCoins">0</span> 🪙</div>
-          </div>
+        <div class="grid grid-cols-3 gap-2 sm:gap-4">
+          <div class="bg-abyss/70 border border-skyGlow/30 rounded-2xl p-3 sm:p-4"><div class="text-xs text-slate-400 font-semibold">經驗值</div><div class="text-lg sm:text-2xl font-black text-skyGlow mt-1">+<span id="resXP">0</span></div></div>
+          <div class="bg-abyss/70 border border-violetGlow/30 rounded-2xl p-3 sm:p-4"><div class="text-xs text-slate-400 font-semibold">正確率</div><div class="text-lg sm:text-2xl font-black text-violet-300 mt-1"><span id="resAcc">0</span>%</div></div>
+          <div class="bg-abyss/70 border border-amberGold/30 rounded-2xl p-3 sm:p-4"><div class="text-xs text-slate-400 font-semibold">金幣</div><div class="text-lg sm:text-2xl font-black text-amberGold mt-1">+<span id="resCoins">0</span></div></div>
         </div>
-
-        <div class="flex flex-col sm:flex-row justify-center gap-3 pt-2">
-          <button onclick="app.replayStage()" class="px-6 py-3.5 rounded-2xl bg-indigoLight hover:bg-indigoCard border border-skyGlow/40 text-skyGlow font-bold text-sm transition-colors">
-            ↻ 再玩一次
-          </button>
-          <button onclick="app.goHome()" class="px-6 py-3.5 rounded-2xl bg-indigoLight hover:bg-indigoCard border border-violetGlow/40 text-white font-bold text-sm transition-colors">
-            🗺️ 返回地圖
-          </button>
-          <button onclick="app.playNextStage()" class="btn-primary-game px-7 py-3.5 rounded-2xl text-white font-black text-sm">
-            下一關挑戰 →
-          </button>
+        <p id="resultHint" class="text-sm text-slate-300"></p>
+        <div class="flex flex-col sm:flex-row justify-center gap-3">
+          <button data-act="goHome" class="px-5 py-3 rounded-xl bg-indigoLight text-slate-200 font-bold text-sm">🗺️ 回地圖</button>
+          <button id="resReplay" data-act="replayStage" class="px-5 py-3 rounded-xl bg-indigoLight border border-skyGlow/40 text-skyGlow font-bold text-sm">↺ 再練一次</button>
+          <button id="resNext" data-act="playNextStage" class="btn-primary-game px-6 py-3 rounded-xl text-white font-black text-sm">下一關 →</button>
         </div>
       </div>
     </section>
-
   </main>
 
-  <!-- ==================== 韓文 40 音速查卡彈窗 ==================== -->
-  <div id="hangulModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 border-b border-indigoLight flex items-center justify-between">
-        <div>
-          <h3 class="text-lg sm:text-xl font-black text-white">🔤 韓文 40 音速查卡 (Hangul)</h3>
-          <p class="text-xs text-slate-400">點擊任一子音或母音卡片即可聆聽韓文發音</p>
-        </div>
-        <button onclick="app.closeModal('hangulModal')" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
+  <!-- 40 音互動速查表 -->
+  <div id="hangulModal" data-modal class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="韓文 40 音速查表" class="glass-panel rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-4 sm:px-6 py-4 border-b border-indigoLight flex items-center justify-between gap-3">
+        <div><h3 class="text-lg sm:text-xl font-black text-white">🔤 韓文 40 音速查表</h3><p class="text-xs text-slate-400">點任一張卡片就會播放韓語發音</p></div><button data-act="closeModal" data-arg="hangulModal" aria-label="關閉" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold shrink-0">✕</button>
       </div>
-      <div class="p-6 overflow-y-auto space-y-6">
-        <div>
-          <h4 class="text-sm font-bold text-skyGlow mb-3">● 基本子音 (자음)</h4>
-          <div id="consonantsGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2.5"></div>
-        </div>
-        <div>
-          <h4 class="text-sm font-bold text-violetGlow mb-3">● 基本母音 (모음)</h4>
-          <div id="vowelsGrid" class="grid grid-cols-4 sm:grid-cols-5 gap-2.5"></div>
-        </div>
-      </div>
+      <div id="hangulTabs" role="tablist" class="px-4 sm:px-6 pt-4 flex flex-wrap gap-2"></div>
+      <div id="hangulBody" class="p-4 sm:p-6 overflow-y-auto"></div>
     </div>
   </div>
 
-  <!-- ==================== 多語言架構預覽彈窗 ==================== -->
-  <div id="archModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 border-b border-indigoLight flex items-center justify-between">
-        <h3 id="archModalTitle" class="text-lg font-black text-white">🧩 模組化多語言架構</h3>
-        <button onclick="app.closeModal('archModal')" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
-      </div>
-      <div class="p-6 overflow-y-auto space-y-4">
-        <div id="archModalDesc" class="text-sm text-slate-300 leading-relaxed"></div>
-        <pre id="archCodePreview" class="bg-abyss/90 border border-indigoLight rounded-2xl p-4 text-xs text-skyGlow font-mono overflow-x-auto whitespace-pre"></pre>
-      </div>
+  <!-- 關卡重點 -->
+  <div id="notesModal" data-modal class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label="本關重點" class="glass-panel rounded-3xl w-full max-w-xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3"><h3 id="notesTitle" class="text-lg font-black text-white"></h3><button data-act="closeModal" data-arg="notesModal" aria-label="關閉" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold shrink-0">✕</button></div>
+      <ul id="notesPoints" class="space-y-2.5 text-sm text-slate-200 leading-relaxed"></ul>
     </div>
   </div>
 
-  <!-- ==================== 重設進度確認彈窗 ==================== -->
-  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-5 border border-coralRed/40">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-black text-white flex items-center gap-2">↺ 重設冒險進度</h3>
-        <button onclick="app.closeModal('resetModal')" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
-      </div>
-      <p class="text-sm text-slate-300 leading-relaxed">確定要清除所有冒險進度嗎？經驗值、等級、金幣、愛心與各關卡星星都會歸零，且無法復原。</p>
-      <div class="flex justify-end gap-3">
-        <button onclick="app.closeModal('resetModal')" class="px-5 py-2.5 rounded-xl bg-indigoLight hover:bg-indigoCard border border-indigoLight text-slate-200 font-bold text-xs transition-colors">取消</button>
-        <button onclick="app.confirmResetProgress()" class="px-5 py-2.5 rounded-xl bg-coralRed hover:brightness-110 text-white font-bold text-xs transition">確認重設</button>
-      </div>
+  <!-- 多語言預覽 -->
+  <div id="archModal" data-modal class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label="其他語言預覽" class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-black text-white">🌍 其他語言預覽</h3><button data-act="closeModal" data-arg="archModal" aria-label="關閉" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold shrink-0">✕</button></div>
+      <p class="text-sm text-slate-300">目前可以學習的是韓文，日文與英文尚未開放。題庫和遊戲程式是分開的，之後加上新語言的題庫就能開放。</p>
+      <div id="langList" class="space-y-2"></div>
     </div>
   </div>
 
-  <!-- ==================== Android / 手機安裝引導彈窗 ==================== -->
-  <div id="installGuideModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-5 border border-amberGold/40">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-black text-white flex items-center gap-2">📲 安裝 K-Quest 到手機</h3>
-        <button onclick="app.closeModal('installGuideModal')" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold">✕</button>
-      </div>
-      <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
-        <p class="text-amberGold font-semibold">如果瀏覽器沒有自動跳出安裝視窗，請依照以下步驟操作：</p>
-        <div class="bg-abyss/80 border border-indigoLight rounded-2xl p-4 space-y-2">
-          <div class="font-bold text-skyGlow">Android / Chrome 手機：</div>
-          <ol class="list-decimal list-inside space-y-1 text-xs sm:text-sm text-slate-300">
-            <li>點擊瀏覽器右上角的 <strong>「⋮」三個點選單</strong></li>
-            <li>選擇 <strong>「加到主畫面」</strong> 或 <strong>「安裝應用程式」</strong></li>
-            <li>點擊 <strong>「安裝 / 新增」</strong>，桌面就會出現圖示！</li>
-          </ol>
-        </div>
-        <p class="text-xs text-slate-400">※ 若您目前在預覽視窗中，請先將此 <code class="text-skyGlow">index.html</code> 上傳至 GitHub Pages，再用手機 Chrome 開啟網址即可安裝為全螢幕 App。</p>
-      </div>
-      <div class="flex justify-end">
-        <button onclick="app.closeModal('installGuideModal')" class="btn-primary-game px-5 py-2.5 rounded-xl text-white font-bold text-xs">
-          我知道了
-        </button>
-      </div>
+  <!-- 重設確認 -->
+  <div id="resetModal" data-modal class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label="重設進度" class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-5 border border-coralRed/40">
+      <h3 class="text-lg font-black text-white">確定要重設進度嗎？</h3>
+      <p class="text-sm text-slate-300">等級、金幣、星數、已掌握題數和錯題複習庫都會清空，而且無法復原。</p>
+      <div class="flex justify-end gap-3"><button data-act="closeModal" data-arg="resetModal" class="px-4 py-2.5 rounded-xl bg-indigoLight text-slate-200 text-sm font-bold">取消</button><button id="confirmResetBtn" data-act="confirmResetProgress" class="px-4 py-2.5 rounded-xl bg-coralRed text-white text-sm font-black">確定重設</button></div>
     </div>
   </div>
 
-  <!-- ==================== 輕量提示 Toast ==================== -->
-  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl glass-panel border border-skyGlow/50 text-skyGlow text-sm font-bold shadow-2xl"></div>
+  <!-- 安裝教學 -->
+  <div id="installGuideModal" data-modal class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-label="安裝教學" class="glass-panel rounded-3xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-black text-white">📲 安裝到主畫面</h3><button data-act="closeModal" data-arg="installGuideModal" aria-label="關閉" class="w-9 h-9 rounded-xl bg-indigoLight hover:bg-coralRed/30 text-slate-300 hover:text-white flex items-center justify-center font-bold shrink-0">✕</button></div>
+      <div class="bg-abyss/80 border border-indigoLight rounded-2xl p-4 text-sm text-slate-300"><div class="font-bold text-skyGlow mb-1">iPhone／iPad（Safari）</div>點「分享」按鈕 → 選「加入主畫面」→ 點「加入」。</div>
+      <div class="bg-abyss/80 border border-indigoLight rounded-2xl p-4 text-sm text-slate-300"><div class="font-bold text-skyGlow mb-1">Android（Chrome）</div>點右上角「⋮」→ 選「加到主畫面」或「安裝應用程式」→ 點「安裝」。</div>
+      <div class="flex justify-end"><button data-act="closeModal" data-arg="installGuideModal" class="btn-primary-game px-5 py-2.5 rounded-xl text-white font-bold text-sm">我知道了</button></div>
+    </div>
+  </div>
 
+  <div id="toast" role="status" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[90vw] px-5 py-3 rounded-2xl glass-panel border border-skyGlow/50 text-skyGlow text-sm font-bold shadow-2xl"></div>
+
+  <script src="./curriculum-ko.js"></script>
   <script>
-    /**
-     * 1. 模組化多語言資料架構 (LANGUAGE_PACKS)
-     */
-    const LANGUAGE_PACKS = {
-      ko: {
-        code: 'ko-KR',
-        shortCode: 'ko',
-        name: '韓文',
-        nativeName: '한국어',
-        unlocked: true,
-        hangulChart: {
-          consonants: [
-            { char: 'ㄱ', rom: 'g/k', name: '기역' },
-            { char: 'ㄴ', rom: 'n', name: '니은' },
-            { char: 'ㄷ', rom: 'd/t', name: '디귿' },
-            { char: 'ㄹ', rom: 'r/l', name: '리을' },
-            { char: 'ㅁ', rom: 'm', name: '미음' },
-            { char: 'ㅂ', rom: 'b/p', name: '비읍' },
-            { char: 'ㅅ', rom: 's', name: '시옷' },
-            { char: 'ㅇ', rom: 'ng/無聲', name: '이응' },
-            { char: 'ㅈ', rom: 'j', name: '지읒' },
-            { char: 'ㅊ', rom: 'ch', name: '치읓' },
-            { char: 'ㅋ', rom: 'k', name: '키읔' },
-            { char: 'ㅌ', rom: 't', name: '티읕' },
-            { char: 'ㅍ', rom: 'p', name: '피읖' },
-            { char: 'ㅎ', rom: 'h', name: '히읗' }
-          ],
-          vowels: [
-            { char: 'ㅏ', rom: 'a', name: '아' },
-            { char: 'ㅑ', rom: 'ya', name: '야' },
-            { char: 'ㅓ', rom: 'eo', name: '어' },
-            { char: 'ㅕ', rom: 'yeo', name: '여' },
-            { char: 'ㅗ', rom: 'o', name: '오' },
-            { char: 'ㅛ', rom: 'yo', name: '요' },
-            { char: 'ㅜ', rom: 'u', name: '우' },
-            { char: 'ㅠ', rom: 'yu', name: '유' },
-            { char: 'ㅡ', rom: 'eu', name: '으' },
-            { char: 'ㅣ', rom: 'i', name: '이' }
-          ]
-        },
-        stages: [
-          {
-            id: 'stage1',
-            number: 1,
-            title: '首爾機場入境',
-            subtitle: '基礎問候與 40 音入門',
-            icon: '✈️',
-            accent: 'from-azure to-skyGlow',
-            skills: ['🎧 聽力', '🗣️ 口說', '📖 拼字', '✍️ 書寫'],
-            questions: [
-              {
-                type: 'listen',
-                prompt: '聽聽看這句韓文是什麼意思？',
-                text: '안녕하세요',
-                romanization: 'an-nyeong-ha-se-yo',
-                meaning: '你好（敬語）',
-                options: ['你好（敬語）', '謝謝你', '對不起', '再見'],
-                answer: '你好（敬語）'
-              },
-              {
-                type: 'speak',
-                prompt: '請開口說出「謝謝你」的韓文',
-                text: '감사합니다',
-                romanization: 'gam-sa-ham-ni-da',
-                meaning: '謝謝你（敬語）'
-              },
-              {
-                type: 'build',
-                prompt: '請組合出「你好（敬語）」',
-                text: '안녕하세요',
-                romanization: 'an-nyeong-ha-se-yo',
-                meaning: '你好（敬語）',
-                tiles: ['안녕', '하', '세', '요', '감', '사']
-              },
-              {
-                type: 'write',
-                prompt: '在畫板上描寫韓文字「안」（안녕 的首字）',
-                targetChar: '안',
-                romanization: 'an',
-                meaning: '安 / 你好的首字'
-              }
-            ]
-          },
-          {
-            id: 'stage2',
-            number: 2,
-            title: '明洞咖啡廳點餐',
-            subtitle: '日常對話與食物詞彙',
-            icon: '☕',
-            accent: 'from-violetGlow to-azure',
-            skills: ['🎧 聽力', '📖 拼字', '🗣️ 口說', '✍️ 書寫'],
-            questions: [
-              {
-                type: 'listen',
-                prompt: '店員說了什麼？請選出正確意思',
-                text: '아이스 아메리카노',
-                romanization: 'a-i-seu a-me-ri-ka-no',
-                meaning: '冰美式咖啡',
-                options: ['冰美式咖啡', '熱拿鐵', '草莓蛋糕', '請給我水'],
-                answer: '冰美式咖啡'
-              },
-              {
-                type: 'build',
-                prompt: '請組合出「請給我咖啡」',
-                text: '커피 주세요',
-                romanization: 'keo-pi ju-se-yo',
-                meaning: '請給我咖啡',
-                tiles: ['커피', '주세요', '물', '감사']
-              },
-              {
-                type: 'speak',
-                prompt: '請試著說出「請給我這個」',
-                text: '이거 주세요',
-                romanization: 'i-geo ju-se-yo',
-                meaning: '請給我這個'
-              },
-              {
-                type: 'write',
-                prompt: '描寫「커」（커피 咖啡的首字）',
-                targetChar: '커',
-                romanization: 'keo',
-                meaning: '咖啡的首音節'
-              }
-            ]
-          },
-          {
-            id: 'stage3',
-            number: 3,
-            title: '弘大 K-Pop 潮流',
-            subtitle: '常用短句與聽力挑戰',
-            icon: '🎧',
-            accent: 'from-amberGold to-violetGlow',
-            skills: ['🎧 聽力', '🗣️ 口說', '📖 拼字', '🎧 聽力'],
-            questions: [
-              {
-                type: 'listen',
-                prompt: '聽力挑戰：這句稱讚是什麼意思？',
-                text: '대박 좋아요',
-                romanization: 'dae-bak jo-a-yo',
-                meaning: '超讚，我很喜歡',
-                options: ['超讚，我很喜歡', '太貴了', '現在幾點？', '請再說一次'],
-                answer: '超讚，我很喜歡'
-              },
-              {
-                type: 'speak',
-                prompt: '像韓劇主角一樣說出「我愛你」',
-                text: '사랑해요',
-                romanization: 'sa-rang-hae-yo',
-                meaning: '我愛你'
-              },
-              {
-                type: 'build',
-                prompt: '請組合出「真的很好吃」',
-                text: '정말 맛있어요',
-                romanization: 'jeong-mal ma-si-sseo-yo',
-                meaning: '真的很好吃',
-                tiles: ['정말', '맛있어요', '안녕하세요', '주세요']
-              },
-              {
-                type: 'listen',
-                prompt: '在弘大逛街，聽到這句是在問什麼？',
-                text: '얼마예요?',
-                romanization: 'eol-ma-ye-yo?',
-                meaning: '請問多少錢？',
-                options: ['請問多少錢？', '洗手間在哪裡？', '可以拍照嗎？', '我迷路了'],
-                answer: '請問多少錢？'
-              }
-            ]
-          },
-          {
-            id: 'stage4',
-            number: 4,
-            title: '文字造字工坊',
-            subtitle: '子音/母音拼讀與手寫描寫',
-            icon: '✍️',
-            accent: 'from-skyGlow to-amberGold',
-            skills: ['✍️ 書寫', '✍️ 書寫', '📖 拼字', '🗣️ 口說'],
-            questions: [
-              {
-                type: 'write',
-                prompt: '描寫韓文音節「하」（안녕하세요 中的 하）',
-                targetChar: '하',
-                romanization: 'ha',
-                meaning: '子音 ㅎ + 母音 ㅏ'
-              },
-              {
-                type: 'write',
-                prompt: '描寫韓文音節「요」（敬語常用字尾 요）',
-                targetChar: '요',
-                romanization: 'yo',
-                meaning: '子音 ㅇ + 母音 ㅛ'
-              },
-              {
-                type: 'build',
-                prompt: '用音節拼出「謝謝你」',
-                text: '고마워요',
-                romanization: 'go-ma-wo-yo',
-                meaning: '謝謝你',
-                tiles: ['고', '마', '워', '요', '하', '세']
-              },
-              {
-                type: 'speak',
-                prompt: '大聲說出「沒關係」',
-                text: '괜찮아요',
-                romanization: 'gwaen-cha-na-yo',
-                meaning: '沒關係'
-              }
-            ]
-          }
-        ]
-      },
-      ja: {
-        code: 'ja-JP',
-        shortCode: 'ja',
-        name: '日文',
-        nativeName: '日本語',
-        unlocked: false,
-        previewJson: {
-          code: 'ja-JP',
-          name: '日文',
-          unlocked: true,
-          stages: [{ id: 'ja-stage1', title: '東京羽田機場', questions: [{ type: 'listen', text: 'こんにちは', meaning: '你好' }] }]
-        }
-      },
-      en: {
-        code: 'en-US',
-        shortCode: 'en',
-        name: '英文',
-        nativeName: 'English',
-        unlocked: false,
-        previewJson: {
-          code: 'en-US',
-          name: '英文',
-          unlocked: true,
-          stages: [{ id: 'en-stage1', title: '紐約時代廣場', questions: [{ type: 'listen', text: 'Nice to meet you', meaning: '很高興認識你' }] }]
-        }
-      }
+    'use strict';
+    const CURR = window.KQUEST_CURRICULUM_KO;
+    const STAGES = CURR.chapters.flatMap(c => c.stages);
+    const Q_INDEX = new Map();
+    STAGES.forEach(s => s.questions.forEach(q => Q_INDEX.set(q.id, { q, stage: s })));
+    const TOTAL_Q = Q_INDEX.size;
+    const DAY = 86400000;
+    const SRS_DAYS = [0, 1, 3, 7, 14]; // 盒子 1～4 的複習間隔（天）
+    const DAILY_GOAL = 10;
+    const SPEECH_PASS = 65;
+    const WRITE_PASS = { coverage: 38, precision: 32 };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rich = (s) => esc(s).replace(/[ㄱ-ㅣ가-힣]+/g, '<span class="font-kr">$&</span>'); // 中韓混排時韓文固定用韓文字型
+    const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+    const bare = (s) => s.replace(/[\s?!.,~]/g, '');
+    const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+    /* ==================== 1. 40 音資料 ==================== */
+    const c3 = (s) => s.trim().split(/\s+/).map(x => { const [char, rom, say, name] = x.split(':'); return { char, rom, say, name: name || say }; });
+    const HANGUL = {
+      basicC: { label: '基本子音', items: c3('ㄱ:g/k:가:기역 ㄴ:n:나:니은 ㄷ:d/t:다:디귿 ㄹ:r/l:라:리을 ㅁ:m:마:미음 ㅂ:b/p:바:비읍 ㅅ:s:사:시옷 ㅇ:ng/無聲:아:이응 ㅈ:j:자:지읒 ㅊ:ch:차:치읓 ㅋ:k:카:키읔 ㅌ:t:타:티읕 ㅍ:p:파:피읖 ㅎ:h:하:히읗'), note: '子音要配母音才唸得出來，這裡一律配 ㅏ 播放（ㄱ → 가）。小字是字母名稱。' },
+      doubleC: { label: '雙子音', items: c3('ㄲ:kk:까:쌍기역 ㄸ:tt:따:쌍디귿 ㅃ:pp:빠:쌍비읍 ㅆ:ss:싸:쌍시옷 ㅉ:jj:짜:쌍지읒'), note: '緊音：喉嚨先憋住再放開，不噴氣。' },
+      basicV: { label: '基本母音', items: c3('ㅏ:a:아 ㅑ:ya:야 ㅓ:eo:어 ㅕ:yeo:여 ㅗ:o:오 ㅛ:yo:요 ㅜ:u:우 ㅠ:yu:유 ㅡ:eu:으 ㅣ:i:이'), note: '單獨書寫時前面放不發音的 ㅇ（ㅏ → 아）。' },
+      compoundV: { label: '複合母音', items: c3('ㅐ:ae:애 ㅒ:yae:얘 ㅔ:e:에 ㅖ:ye:예 ㅘ:wa:와 ㅙ:wae:왜 ㅚ:oe:외 ㅝ:wo:워 ㅞ:we:웨 ㅟ:wi:위 ㅢ:ui:의'), note: 'ㅐ／ㅔ 幾乎同音；ㅙ／ㅚ／ㅞ 現在也都唸成 we。' },
+      batchim: { label: '收尾音 받침', note: '寫法很多，實際只有 7 種發音。點例字聽聽看。',
+        rules: [['ㄱ', 'k', 'ㄱ ㅋ ㄲ', '책', '書'], ['ㄴ', 'n', 'ㄴ', '산', '山'], ['ㄷ', 't', 'ㄷ ㅅ ㅆ ㅈ ㅊ ㅌ ㅎ', '꽃', '花'], ['ㄹ', 'l', 'ㄹ', '물', '水'], ['ㅁ', 'm', 'ㅁ', '밤', '夜晚'], ['ㅂ', 'p', 'ㅂ ㅍ', '밥', '飯'], ['ㅇ', 'ng', 'ㅇ', '강', '江']],
+        links: [['連音', '收尾音搬到後面的 ㅇ', '한국어', '한구거'], ['鼻音化', 'ㅂ 遇到 ㄴ 變 ㅁ', '감사합니다', '감사함니다'], ['送氣化', 'ㄱㄷㅂㅈ 遇到 ㅎ 變送氣音', '축하해요', '추카해요'], ['流音化', 'ㄴ 遇到 ㄹ 變 ㄹ', '연락', '열락'], ['顎音化', 'ㅌ 遇到 이 變 치', '같이', '가치']] }
     };
 
-    /**
-     * 2. Web Audio API 遊戲音效系統（答對、答錯、升級、柔和提示音）
-     */
+    /* 筆順資料：100×100 方格內的筆畫座標，依書寫順序排列 */
+    const ring = (cx, cy, r) => Array.from({ length: 25 }, (_, i) => { const a = -Math.PI / 2 - i * Math.PI / 12; return [+(cx + r * Math.cos(a)).toFixed(1), +(cy + r * Math.sin(a)).toFixed(1)]; });
+    const STROKES = {
+      'ㄱ': [[[20, 25], [78, 25], [70, 85]]], 'ㄴ': [[[25, 20], [25, 78], [82, 78]]], 'ㄷ': [[[22, 24], [80, 24]], [[24, 24], [24, 78], [82, 78]]],
+      'ㄹ': [[[22, 20], [78, 20], [78, 48]], [[22, 48], [78, 48]], [[22, 48], [22, 80], [82, 80]]], 'ㅁ': [[[25, 22], [25, 78]], [[25, 22], [77, 22], [77, 78]], [[25, 78], [77, 78]]],
+      'ㅂ': [[[25, 18], [25, 80]], [[76, 18], [76, 80]], [[25, 48], [76, 48]], [[25, 80], [76, 80]]], 'ㅅ': [[[50, 18], [44, 50], [18, 82]], [[47, 45], [82, 82]]],
+      'ㅇ': [ring(50, 50, 32)], 'ㅈ': [[[20, 24], [80, 24], [56, 50], [18, 82]], [[54, 52], [84, 82]]], 'ㅊ': [[[50, 6], [50, 26]], [[20, 30], [80, 30], [56, 54], [18, 84]], [[54, 56], [84, 84]]],
+      'ㅋ': [[[20, 25], [78, 25], [70, 85]], [[22, 54], [74, 54]]], 'ㅌ': [[[22, 20], [80, 20]], [[22, 48], [78, 48]], [[22, 20], [22, 80], [82, 80]]],
+      'ㅍ': [[[18, 22], [82, 22]], [[36, 22], [38, 78]], [[64, 22], [62, 78]], [[16, 78], [84, 78]]], 'ㅎ': [[[50, 6], [50, 24]], [[20, 28], [80, 28]], ring(50, 64, 22)],
+      'ㅏ': [[[42, 10], [42, 90]], [[42, 50], [76, 50]]], 'ㅑ': [[[42, 10], [42, 90]], [[42, 36], [76, 36]], [[42, 62], [76, 62]]], 'ㅓ': [[[24, 50], [58, 50]], [[58, 10], [58, 90]]],
+      'ㅕ': [[[24, 36], [58, 36]], [[24, 62], [58, 62]], [[58, 10], [58, 90]]], 'ㅗ': [[[50, 25], [50, 66]], [[12, 66], [88, 66]]], 'ㅛ': [[[36, 25], [36, 66]], [[64, 25], [64, 66]], [[12, 66], [88, 66]]],
+      'ㅜ': [[[12, 34], [88, 34]], [[50, 34], [50, 82]]], 'ㅠ': [[[12, 34], [88, 34]], [[36, 34], [36, 82]], [[64, 34], [64, 82]]], 'ㅡ': [[[12, 50], [88, 50]]], 'ㅣ': [[[50, 10], [50, 90]]],
+      'ㅐ': [[[30, 10], [30, 90]], [[30, 50], [66, 50]], [[66, 10], [66, 90]]], 'ㅔ': [[[14, 50], [42, 50]], [[42, 12], [42, 88]], [[70, 10], [70, 90]]]
+    };
+
+    /* ==================== 2. 韓文字母拆解與口說評分 ==================== */
+    const CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+    const JUNG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ'];
+    const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+    const COMPOUND = { 'ㅘ': 'ㅗㅏ', 'ㅙ': 'ㅗㅐ', 'ㅚ': 'ㅗㅣ', 'ㅝ': 'ㅜㅓ', 'ㅞ': 'ㅜㅔ', 'ㅟ': 'ㅜㅣ', 'ㅢ': 'ㅡㅣ', 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+    const DOUBLE = { 'ㄲ': 'ㄱㄱ', 'ㄸ': 'ㄷㄷ', 'ㅃ': 'ㅂㅂ', 'ㅆ': 'ㅅㅅ', 'ㅉ': 'ㅈㅈ' };
+
+    function decomposeHangul(ch) {
+      const n = ch.charCodeAt(0) - 0xAC00;
+      if (n < 0 || n > 11171) return /[ㄱ-ㅣ]/.test(ch) ? [...(COMPOUND[ch] || ch)] : [];
+      return [CHO[Math.floor(n / 588)], JUNG[Math.floor((n % 588) / 28)], JONG[n % 28]].filter(Boolean).flatMap(j => [...(COMPOUND[j] || j)]);
+    }
+
+    // 語音辨識常把數字寫成阿拉伯數字，評分前轉回韓文讀法
+    const SINO = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+    function sinoNumber(num) {
+      if (num === 0) return '영';
+      const under = (n) => { let o = ''; [[1000, '천'], [100, '백'], [10, '십'], [1, '']].forEach(([u, t]) => { const d = Math.floor(n / u) % 10; if (d) o += (d === 1 && u > 1 ? '' : SINO[d]) + t; }); return o; };
+      const man = Math.floor(num / 10000);
+      return (man ? (man === 1 ? '' : under(man)) + '만' : '') + under(num % 10000);
+    }
+    function nativeNumber(num) {
+      if (num < 1 || num > 99) return sinoNumber(num);
+      const tens = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'], ones = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
+      return num === 20 ? '스무' : tens[Math.floor(num / 10)] + ones[num % 10];
+    }
+    function numberVariants(text) {
+      const t = text.replace(/(\d),(?=\d{3})/g, '$1');
+      if (!/\d/.test(t)) return [t];
+      const small = (s) => s.length > 8;
+      return [t.replace(/\d+/g, m => small(m) ? m : sinoNumber(+m)), t.replace(/\d+/g, m => small(m) ? m : nativeNumber(+m)),
+        t.replace(/(\d+)(\s*(?:시(?!간)|시간|개|명|잔|번|살|병|마리))?/g, (m, d, u) => small(d) ? m : (u ? nativeNumber(+d) + u : sinoNumber(+d)))];
+    }
+
+    function alignJamo(a, b) { // 編輯距離＋回溯：回傳距離與目標字母是否對上
+      const n = a.length, m = b.length, d = Array.from({ length: n + 1 }, (_, i) => { const r = new Array(m + 1).fill(0); r[0] = i; return r; });
+      for (let j = 0; j <= m; j++) d[0][j] = j;
+      for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      const hit = new Array(n).fill(false);
+      let i = n, j = m;
+      while (i > 0 && j > 0) {
+        if (a[i - 1] === b[j - 1] && d[i][j] === d[i - 1][j - 1]) { hit[i - 1] = true; i--; j--; }
+        else if (d[i][j] === d[i - 1][j - 1] + 1) { i--; j--; }
+        else if (d[i][j] === d[i - 1][j] + 1) i--;
+        else j--;
+      }
+      return { dist: d[n][m], hit };
+    }
+
+    /** 口說評分：拆成字母後算編輯距離相似度（0–100），並標出每個字念對或念歪 */
+    function scoreKoreanSpeech(spoken, target) {
+      const tChars = [...target].filter(c => /[가-힣]/.test(c));
+      const tJamo = [], owner = [];
+      tChars.forEach((c, i) => decomposeHangul(c).forEach(j => { tJamo.push(j); owner.push(i); }));
+      let best = null;
+      for (const v of numberVariants(String(spoken || ''))) {
+        const sJamo = [...v].filter(c => /[가-힣ㄱ-ㅣ]/.test(c)).flatMap(decomposeHangul);
+        const { dist, hit } = alignJamo(tJamo, sJamo);
+        const max = Math.max(tJamo.length, sJamo.length);
+        const score = max && sJamo.length ? Math.max(0, Math.round((1 - dist / max) * 100)) : 0;
+        if (!best || score > best.score) best = { score, hit };
+      }
+      const chars = tChars.map((ch, i) => { let all = 0, ok = 0; owner.forEach((o, k) => { if (o === i) { all++; if (best.hit[k]) ok++; } }); return { ch, ok: best.score > 0 && ok / all > 0.67 }; });
+      return { score: best.score, pass: best.score >= SPEECH_PASS, chars, spoken: String(spoken || '').trim() };
+    }
+    window.scoreKoreanSpeech = scoreKoreanSpeech;
+
+    /* ==================== 3. 手寫評分 ==================== */
+    const GLYPH_FONT = (px) => '700 ' + px + 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",sans-serif';
+    function drawGlyph(ctx, size, ch, color) {
+      ctx.save(); ctx.font = GLYPH_FONT(size * 0.74); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color;
+      const m = ctx.measureText(ch);
+      ctx.fillText(ch, size / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, size / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+      ctx.restore();
+    }
+    function dilate(mask, S, r) {
+      const out = new Uint8Array(S * S), off = [];
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) off.push([x, y]);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (mask[y * S + x]) for (const [dx, dy] of off) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < S && Y < S) out[Y * S + X] = 1; }
+      return out;
+    }
+    const maskOf = (ctx, S) => { const d = ctx.getImageData(0, 0, S, S).data, m = new Uint8Array(S * S); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 90 ? 1 : 0; return m; };
+
+    /** 用每個像素的橫向與縱向連續長度，分出橫筆畫與直筆畫（斜線兩者都算） */
+    function strokeDirs(mask, S, r) {
+      const H = new Uint8Array(S * S), V = new Uint8Array(S * S), hLen = new Uint16Array(S * S), vLen = new Uint16Array(S * S);
+      const runs = (len, at) => { for (let a = 0; a < S; a++) for (let b = 0; b < S;) { if (!mask[at(a, b)]) { b++; continue; } let e = b; while (e < S && mask[at(a, e)]) e++; for (let k = b; k < e; k++) len[at(a, k)] = e - b; b = e; } };
+      runs(hLen, (a, b) => a * S + b); runs(vLen, (a, b) => b * S + a);
+      for (let i = 0; i < mask.length; i++) if (mask[i]) { const q = hLen[i] / vLen[i]; if (q > 0.55) H[i] = 1; if (q < 1.8) V[i] = 1; }
+      return { H, V, nearH: dilate(H, S, r), nearV: dilate(V, S, r) };
+    }
+
+    /** 手寫評分：覆蓋率與精準度雙門檻，另外擋空白、筆跡太少、塗滿、漏寫整塊筆畫與筆畫位置不符 */
+    function evaluateHandwriting(userCanvas, targetChar) {
+      const S = 160, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c.getContext('2d', { willReadFrequently: true }); };
+      const uc = mk(); uc.drawImage(userCanvas, 0, 0, S, S); const user = maskOf(uc, S);
+      const tc = mk(); drawGlyph(tc, S, targetChar, '#fff'); const target = maskOf(tc, S);
+      const band = dilate(target, S, 5), reach = dilate(user, S, 2), tDir = strokeDirs(target, S, 4), uDir = strokeDirs(user, S, 4);
+      let ink = 0, inBand = 0, tPix = 0, hit = 0, inNear = 0, hitNear = 0;
+      for (let i = 0; i < user.length; i++) { if (user[i]) { ink++; if (band[i]) inBand++; if ((uDir.H[i] && tDir.nearH[i]) || (uDir.V[i] && tDir.nearV[i])) inNear++; } if (target[i]) { tPix++; if (reach[i]) hit++; if ((tDir.H[i] && uDir.nearH[i]) || (tDir.V[i] && uDir.nearV[i])) hitNear++; } }
+      // 目標字分離的筆畫塊，每塊都要有描到（避免只寫半個字）
+      const seen = new Uint8Array(S * S); let missing = 0;
+      for (let i = 0; i < target.length; i++) {
+        if (!target[i] || seen[i]) continue;
+        const stack = [i]; seen[i] = 1; let n = 0, got = 0;
+        while (stack.length) { const p = stack.pop(); n++; if (reach[p]) got++; const x = p % S; for (const q of [x > 0 ? p - 1 : -1, x < S - 1 ? p + 1 : -1, p - S, p + S]) if (q >= 0 && q < target.length && target[q] && !seen[q]) { seen[q] = 1; stack.push(q); } }
+        if (n >= Math.max(12, tPix * 0.04) && got / n < 0.25) missing++;
+      }
+      const coverage = tPix ? Math.round(hit / tPix * 100) : 0, precision = ink ? Math.round(inBand / ink * 100) : 0;
+      let reason = '';
+      if (ink === 0) reason = 'empty';
+      else if (ink < Math.max(60, tPix * 0.15)) reason = 'tooLittle';
+      else if (ink > tPix * 1.6) reason = 'overfill';
+      else if (coverage < WRITE_PASS.coverage) reason = 'coverage';
+      else if (precision < WRITE_PASS.precision) reason = 'precision';
+      else if (missing) reason = 'missing';
+      else if (hitNear / tPix < 0.54 || inNear / ink < 0.76) reason = 'shape'; // 門檻都過，但橫直筆畫的位置不對：畫橫線、寫成別的字
+      return { coverage, precision, inkPixels: ink, targetPixels: tPix, missing, reason, pass: !reason };
+    }
+    window.evaluateHandwriting = evaluateHandwriting;
+
+    /* ==================== 4. 音效 ==================== */
     const soundFX = {
       ctx: null,
-      init() {
-        if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
-        }
-      },
-      playTone(freq, type = 'sine', duration = 0.14, delay = 0, vol = 0.12) {
+      playTone(freq, type, duration, delay, vol) {
         try {
-          this.init();
-          if (!this.ctx) return;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
-          gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
-          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(this.ctx.currentTime + delay);
-          osc.stop(this.ctx.currentTime + delay + duration);
-        } catch (e) {}
+          if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; this.ctx = new AC(); }
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime + delay;
+          o.type = type; o.frequency.setValueAtTime(freq, t); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+          o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + duration);
+        } catch (e) { /* 音效失敗不影響學習 */ }
       },
-      correct() {
-        this.playTone(523.25, 'triangle', 0.12, 0, 0.15);
-        this.playTone(659.25, 'triangle', 0.12, 0.08, 0.15);
-        this.playTone(783.99, 'triangle', 0.22, 0.16, 0.18);
-      },
-      wrong() {
-        this.playTone(220, 'sawtooth', 0.16, 0, 0.08);
-        this.playTone(165, 'sawtooth', 0.24, 0.12, 0.08);
-      },
-      levelUp() {
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((n, i) => this.playTone(n, 'triangle', 0.24, i * 0.09, 0.15));
-      },
-      softCue() {
-        this.playTone(587.33, 'sine', 0.12, 0, 0.06);
-      },
-      click() {
-        this.playTone(440, 'sine', 0.05, 0, 0.05);
-      }
+      correct() { [523.25, 659.25, 783.99].forEach((f, i) => this.playTone(f, 'triangle', 0.16, i * 0.08, 0.15)); },
+      wrong() { this.playTone(220, 'sawtooth', 0.16, 0, 0.08); this.playTone(165, 'sawtooth', 0.24, 0.12, 0.08); },
+      levelUp() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 'triangle', 0.24, i * 0.09, 0.15)); },
+      softCue() { this.playTone(587.33, 'sine', 0.12, 0, 0.06); },
+      click() { this.playTone(440, 'sine', 0.05, 0, 0.05); }
     };
 
-    /**
-     * 3. 主應用程式控制器
-     */
+    /* ==================== 5. 主程式 ==================== */
+    const ROM_MODES = ['auto', 'always', 'never'];
+    const BADGE = {
+      listen: ['🎧 聽力', 'bg-azure/20 border-skyGlow/40 text-skyGlow'], read: ['📖 閱讀', 'bg-violetGlow/20 border-violetGlow/50 text-violet-200'],
+      build: ['🧩 組句', 'bg-amberGold/20 border-amberGold/40 text-amberGold'], speak: ['🗣️ 口說', 'bg-violetGlow/20 border-violetGlow/50 text-violet-200'], write: ['✍️ 手寫', 'bg-skyGlow/20 border-skyGlow/40 text-skyGlow']
+    };
+    const CHAPTER_ON = 'bg-gradient-to-br from-azure to-violetGlow border-skyGlow/60 text-white shadow-lg shadow-azure/30';
+
     const app = {
-      storageKey: 'kquest_progress_v2',
-      state: {
-        lang: 'ko',
-        xp: 0,
-        coins: 0,
-        hearts: 5,
-        combo: 0,
-        maxCombo: 0,
-        stageStars: {},
-        currentStageIndex: 0,
-        currentQIndex: 0,
-        sessionXP: 0,
-        sessionCoins: 0,
-        sessionCorrect: 0,
-        selectedTiles: [],
-        showRomanization: true,
-        isAnswered: false
-      },
-      currentAudio: null,
-      canvasCtx: null,
-      isDrawing: false,
-      hasDrawn: false,
-      brushColor: '#38BDF8',
-      deferredPrompt: null,
+      storageKey: 'kquest_progress_v3',
+      legacyKey: 'kquest_progress_v2',
+      progress: null,
+      state: { mode: 'stage', stage: STAGES[0], queue: [], idx: 0, combo: 0, sessionXP: 0, sessionCoins: 0, sessionCorrect: 0, tiles: [], options: [], isAnswered: true, failed: false, heardDemo: false },
 
       init() {
-        this.setupPWA();
         this.loadProgress();
-        this.renderHUD();
-        this.renderStages();
-        this.renderHangulChart();
+        document.addEventListener('click', (e) => {
+          const el = e.target.closest('[data-act]');
+          if (el) { if (!el.disabled) this[el.dataset.act](el.dataset.arg, el); return; }
+          if (e.target.matches('[data-modal]')) this.closeModal(e.target.id);
+        });
+        document.addEventListener('change', (e) => { if (e.target.matches('[data-rom-select]')) this.setRomMode(e.target.value); });
+        document.addEventListener('keydown', (e) => this.onKey(e));
+        window.addEventListener('pointerup', () => { this.drawing = false; });
+        window.addEventListener('pointercancel', () => { this.drawing = false; });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('viewHome').classList.contains('hidden')) this.renderHome(); });
+        this.setupPWA();
+        this.renderHome();
       },
 
       setupPWA() {
-        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        }
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-          e.preventDefault();
-          this.deferredPrompt = e;
-          const btn = document.getElementById('installAppBtn');
-          if (btn) btn.classList.add('animate-pulse');
-        });
-
-        window.addEventListener('appinstalled', () => {
-          this.deferredPrompt = null;
-          this.showToast('🎉 K-Quest 已成功安裝到手機桌面！');
-        });
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.deferredPrompt = e; });
+        window.addEventListener('appinstalled', () => { this.deferredPrompt = null; this.toast('K-Quest 已安裝到主畫面！'); });
       },
-
       async promptInstall() {
         soundFX.click();
-        if (this.deferredPrompt) {
-          this.deferredPrompt.prompt();
-          const { outcome } = await this.deferredPrompt.userChoice;
-          if (outcome === 'accepted') {
-            this.showToast('正在安裝 K-Quest 到您的手機...');
-          }
-          this.deferredPrompt = null;
-          const btn = document.getElementById('installAppBtn');
-          if (btn) btn.classList.remove('animate-pulse');
-        } else {
-          document.getElementById('installGuideModal').classList.remove('hidden');
-        }
+        if (!this.deferredPrompt) return this.openModal('installGuideModal');
+        const p = this.deferredPrompt; this.deferredPrompt = null; p.prompt(); await p.userChoice;
       },
 
+      /* ---------- 進度 ---------- */
+      blank() { return { version: 3, xp: 0, coins: 0, hearts: 5, heartsDate: today(), stars: {}, done: {}, srs: {}, daily: { date: today(), count: 0 }, romMode: 'auto', chapter: 1 }; },
       loadProgress() {
-        try {
-          const saved = JSON.parse(localStorage.getItem(this.storageKey));
-          if (saved) {
-            this.state.xp = saved.xp || 0;
-            this.state.coins = saved.coins || 0;
-            this.state.hearts = saved.hearts !== undefined ? saved.hearts : 5;
-            this.state.stageStars = saved.stageStars || {};
-          }
-        } catch (e) {}
+        const p = this.blank(), num = (v, d) => Number.isFinite(+v) && +v >= 0 ? Math.floor(+v) : d, obj = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+        const readKey = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+        const v3 = readKey(this.storageKey), v2 = v3 ? null : readKey(this.legacyKey);
+        if (v3) {
+          p.xp = num(v3.xp, 0); p.coins = num(v3.coins, 0); p.hearts = Math.min(5, num(v3.hearts, 5)); p.heartsDate = v3.heartsDate || '';
+          p.stars = obj(v3.stars); p.done = obj(v3.done);
+          for (const [id, r] of Object.entries(obj(v3.srs))) if (Q_INDEX.has(id) && r) p.srs[id] = { box: Math.min(4, num(r.box, 0)), dueAt: num(r.dueAt, 0), wrongCount: num(r.wrongCount, 1) };
+          if (obj(v3.daily).date === today()) p.daily = { date: today(), count: num(v3.daily.count, 0) };
+          if (ROM_MODES.includes(v3.romMode)) p.romMode = v3.romMode;
+          if (v3.chapter >= 1 && v3.chapter <= 6) p.chapter = v3.chapter;
+        } else if (v2) { p.xp = num(v2.xp, 0); p.coins = num(v2.coins, 0); } // 舊版只沿用 XP 與金幣，舊關卡內容已不同，星數重新計算
+        this.progress = p; this.rollDay(); this.save();
       },
+      rollDay() {
+        const p = this.progress, d = today();
+        if (p.daily.date !== d) p.daily = { date: d, count: 0 };
+        if (p.heartsDate !== d) { p.heartsDate = d; p.hearts = 5; }
+      },
+      save() { try { localStorage.setItem(this.storageKey, JSON.stringify(this.progress)); } catch (e) { this.toast('這個瀏覽器無法儲存進度，關閉後會遺失'); } },
+      level() { return Math.floor(this.progress.xp / 100) + 1; },
+      dueIds() { const now = Date.now(); return Object.entries(this.progress.srs).filter(([, r]) => r.dueAt <= now).sort((a, b) => a[1].dueAt - b[1].dueAt).map(([id]) => id); },
+      isMastered(id) { const r = this.progress.srs[id]; return !!this.progress.done[id] && (!r || r.box >= 1); },
 
-      saveProgress() {
-        try {
-          localStorage.setItem(this.storageKey, JSON.stringify({
-            xp: this.state.xp,
-            coins: this.state.coins,
-            hearts: this.state.hearts,
-            stageStars: this.state.stageStars
-          }));
-        } catch (e) {}
+      /* ---------- 畫面切換 ---------- */
+      show(id) {
+        ['viewHome', 'viewLesson', 'viewGame', 'viewResult'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+        window.scrollTo(0, 0);
       },
-
-      getLevel() {
-        return Math.floor(this.state.xp / 100) + 1;
-      },
+      goHome() { this.stopMedia(); this.state.isAnswered = true; this.state.queue = []; this.state.combo = 0; this.renderHome(); this.show('viewHome'); },
+      openModal(id) { $(id).classList.remove('hidden'); const b = $(id).querySelector('button'); if (b) b.focus({ preventScroll: true }); },
+      closeModal(id) { $(id).classList.add('hidden'); },
+      toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600); },
 
       renderHUD() {
-        const level = this.getLevel();
-        const xpInLevel = this.state.xp % 100;
-        document.getElementById('hudLevel').textContent = level;
-        document.getElementById('hudXpBar').style.width = `${xpInLevel}%`;
-        document.getElementById('hudXP').textContent = this.state.xp;
-        document.getElementById('hudCombo').textContent = this.state.combo;
-        document.getElementById('hudCoins').textContent = this.state.coins;
-        document.getElementById('hudHearts').textContent = this.state.hearts;
-
-        document.getElementById('homeLevelText').textContent = `Lv.${level} → Lv.${level + 1}`;
-        document.getElementById('homeXpBar').style.width = `${xpInLevel}%`;
-        document.getElementById('homeXpDetail').textContent = `${xpInLevel} / 100 XP`;
-        const totalStars = Object.values(this.state.stageStars).reduce((a, b) => a + b, 0);
-        document.getElementById('homeTotalStars').textContent = `★ ${totalStars} / 12`;
+        const p = this.progress, big = (n) => n >= 10000 ? (Math.floor(n / 100) / 10) + 'k' : n, due = this.dueIds().length;
+        $('hudLevel').textContent = this.level(); $('hudXpBar').style.width = (p.xp % 100) + '%'; $('hudXP').textContent = big(p.xp);
+        $('hudCombo').textContent = this.state.combo; $('hudCoins').textContent = big(p.coins); $('hudHearts').textContent = p.hearts;
+        $('hudDue').textContent = due > 99 ? '99+' : due; $('hudDue').classList.toggle('hidden', !due);
+        document.querySelectorAll('[data-rom-select]').forEach(s => { s.value = p.romMode; });
       },
 
-      renderStages() {
-        const pack = LANGUAGE_PACKS[this.state.lang];
-        const grid = document.getElementById('stageGrid');
-        grid.innerHTML = '';
+      renderHome() {
+        this.rollDay(); this.renderHUD();
+        const p = this.progress, mastered = [...Q_INDEX.keys()].filter(id => this.isMastered(id)).length, stars = STAGES.reduce((n, s) => n + (p.stars[s.id] || 0), 0);
+        const pct = Math.floor(mastered / TOTAL_Q * 100), due = this.dueIds().length, inSrs = Object.keys(p.srs).length;
+        $('masteredCount').textContent = mastered; $('totalCount').textContent = TOTAL_Q; $('masteredPct').textContent = pct + '%'; $('masteredBar').style.width = (mastered / TOTAL_Q * 100) + '%';
+        $('dailyCount').textContent = p.daily.count; $('dailyBar').style.width = Math.min(100, p.daily.count / DAILY_GOAL * 100) + '%';
+        $('homeTotalStars').textContent = '★ ' + stars + ' / 72'; $('starsBar').style.width = (stars / 72 * 100) + '%';
+        $('dueCount').textContent = due;
+        const next = Math.min(...Object.values(p.srs).map(r => r.dueAt));
+        $('srsDesc').textContent = due ? '答對就依 1、3、7、14 天的間隔再出現，答錯重新開始。' : inSrs ? '今天的複習完成了，下次複習：' + new Date(next).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' }) + '。' : '答錯的題目會自動收進來，之後幫你排好複習時間。';
+        $('srsCta').classList.toggle('hidden', !due);
 
-        pack.stages.forEach((stage, idx) => {
-          const stars = this.state.stageStars[stage.id] || 0;
-          const starHTML = [1, 2, 3].map(n =>
-            `<span class="${n <= stars ? 'text-amberGold' : 'text-slate-600'} text-lg">★</span>`
-          ).join('');
-          const skillsHTML = stage.skills.map(s =>
-            `<span class="px-2 py-0.5 rounded-md bg-abyss/70 border border-indigoLight text-[11px] text-slate-300 font-semibold">${s}</span>`
-          ).join('');
+        $('chapterTabs').innerHTML = CURR.chapters.map(c => {
+          const on = c.id === p.chapter;
+          return '<button role="tab" aria-selected="' + on + '" id="chTab' + c.id + '" data-act="setChapter" data-arg="' + c.id + '" title="' + esc(c.title) + '" class="min-w-0 rounded-xl border py-2 px-1 text-center font-black transition-colors ' + (on ? CHAPTER_ON : 'bg-indigoCard border-indigoLight text-slate-300 hover:border-skyGlow/50') + '"><span class="block text-xs sm:text-sm">Ch.' + c.id + '</span><span class="hidden md:block text-[11px] font-semibold truncate opacity-90">' + esc(c.title) + '</span></button>';
+        }).join('');
 
-          const card = document.createElement('div');
-          card.className = 'glass-panel glass-card-hover rounded-3xl p-5 sm:p-6 cursor-pointer flex flex-col justify-between gap-4';
-          card.onclick = () => this.startStage(idx);
-          card.innerHTML = `
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-4">
-                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${stage.accent} flex items-center justify-center text-3xl shadow-lg">
-                  ${stage.icon}
-                </div>
-                <div>
-                  <div class="text-xs font-bold text-skyGlow tracking-wider">STAGE 0${stage.number}</div>
-                  <h3 class="text-lg font-black text-white mt-0.5">${stage.title}</h3>
-                  <p class="text-xs text-slate-400 mt-0.5">${stage.subtitle}</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-0.5">${starHTML}</div>
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-indigoLight/70">
-              <div class="flex flex-wrap gap-1.5">${skillsHTML}</div>
-              <span class="px-3 py-1.5 rounded-xl bg-azure/20 text-skyGlow text-xs font-black shrink-0">開始 →</span>
-            </div>
-          `;
-          grid.appendChild(card);
-        });
+        const ch = CURR.chapters[p.chapter - 1], qs = ch.stages.flatMap(s => s.questions), chDone = qs.filter(q => this.isMastered(q.id)).length, chStars = ch.stages.reduce((n, s) => n + (p.stars[s.id] || 0), 0);
+        $('chapterHead').innerHTML = '<div class="flex items-end justify-between gap-3"><div class="min-w-0"><h2 id="chapterTitle" class="text-lg sm:text-xl font-black text-white">' + ch.icon + ' 第 ' + ch.id + ' 章：' + esc(ch.title) + '</h2><p class="text-xs text-slate-400 mt-0.5">' + esc(ch.desc) + '</p></div><div class="text-right shrink-0 text-xs font-bold"><div id="chapterStars" class="text-amberGold">' + chStars + ' / 12 ★</div><div class="text-slate-400 mt-0.5">' + chDone + ' / 52 題</div></div></div><div class="h-1.5 mt-2 bg-indigoLight rounded-full overflow-hidden"><div class="h-full bg-skyGlow rounded-full" style="width:' + (chDone / 52 * 100) + '%"></div></div>';
+
+        $('stageGrid').innerHTML = ch.stages.map(s => {
+          const st = p.stars[s.id] || 0, cnt = {}, done = s.questions.filter(q => this.isMastered(q.id)).length;
+          s.questions.forEach(q => { cnt[q.type] = (cnt[q.type] || 0) + 1; });
+          const chips = Object.keys(BADGE).filter(t => cnt[t]).map(t => '<span class="px-1.5 py-0.5 rounded-md bg-abyss/70 border border-indigoLight text-[11px] text-slate-300 font-semibold whitespace-nowrap">' + BADGE[t][0].split(' ')[1] + ' ' + cnt[t] + '</span>').join('');
+          return '<button data-act="startStage" data-arg="' + s.number + '" data-stage="' + s.number + '" class="stage-card text-left glass-panel glass-card-hover rounded-2xl p-4 flex flex-col gap-3 min-w-0"><span class="flex items-start gap-3 w-full"><span class="w-12 h-12 rounded-xl bg-gradient-to-br ' + s.accent + ' flex items-center justify-center text-2xl shadow-lg shrink-0">' + s.icon + '</span><span class="flex-1 min-w-0"><span class="flex justify-between gap-2"><span class="text-xs font-bold text-skyGlow tracking-wider">STAGE ' + String(s.number).padStart(2, '0') + '</span><span class="text-sm leading-none shrink-0" aria-label="' + st + ' 顆星">' + [1, 2, 3].map(n => '<span class="' + (n <= st ? 'text-amberGold' : 'text-slate-600') + '">★</span>').join('') + '</span></span><span class="block text-base font-black text-white mt-0.5">' + rich(s.title) + '</span><span class="block text-xs text-slate-400 mt-0.5">' + rich(s.subtitle) + '</span></span></span><span class="flex items-center justify-between gap-2 w-full pt-2.5 border-t border-indigoLight/70"><span class="flex flex-wrap gap-1">' + chips + '</span><span class="text-xs font-black text-skyGlow shrink-0">' + (done ? done + '/13' : '開始') + ' →</span></span></button>';
+        }).join('');
       },
+      setChapter(n) { soundFX.click(); this.progress.chapter = +n; this.save(); this.renderHome(); },
 
-      renderHangulChart() {
-        const chart = LANGUAGE_PACKS.ko.hangulChart;
-        const makeBtn = (item, colorClass) => `
-          <button onclick="app.speak('${item.char}', 0.85);"
-            class="p-2.5 rounded-xl bg-abyss/80 hover:bg-indigoLight border border-indigoLight hover:border-skyGlow/50 transition-all text-center group">
-            <div class="font-kr text-2xl font-black ${colorClass} group-hover:scale-110 transition-transform">${item.char}</div>
-            <div class="text-[11px] font-bold text-slate-300 mt-0.5">${item.rom}</div>
-            <div class="text-[10px] text-slate-500">${item.name}</div>
-          </button>
-        `;
-        document.getElementById('consonantsGrid').innerHTML = chart.consonants.map(i => makeBtn(i, 'text-skyGlow')).join('');
-        document.getElementById('vowelsGrid').innerHTML = chart.vowels.map(i => makeBtn(i, 'text-violetGlow')).join('');
+      /* ---------- 拼音顯示 ---------- */
+      romState(chapter) { const m = this.progress.romMode; if (m === 'always') return 'show'; if (m === 'never') return 'none'; return chapter <= 2 ? 'show' : chapter <= 4 ? 'peek' : 'none'; },
+      setRomMode(m) {
+        if (!ROM_MODES.includes(m)) return;
+        this.progress.romMode = m; this.save(); this.renderHUD();
+        if (!$('viewGame').classList.contains('hidden')) { this.renderRom(); if (this.lastFeedback) this.renderFeedbackDesc(); }
+        if (!$('viewLesson').classList.contains('hidden')) this.renderLesson();
       },
-
-      switchLanguage(langCode) {
-        const pack = LANGUAGE_PACKS[langCode];
-        if (!pack.unlocked) {
-          document.getElementById('languageSwitcher').value = 'ko';
-          document.getElementById('archModalTitle').textContent = `🌍 預覽語言包：${pack.name} (${pack.nativeName})`;
-          document.getElementById('archModalDesc').innerHTML =
-            `「<strong>${pack.name}</strong>」目前尚未解鎖！透過模組化 <code class="text-skyGlow">LANGUAGE_PACKS</code> 架構，未來只要將 <code class="text-amberGold">unlocked</code> 設為 <code class="text-skyGlow">true</code> 並填入題庫即可開啟。`;
-          document.getElementById('archCodePreview').textContent = JSON.stringify(pack.previewJson, null, 2);
-          document.getElementById('archModal').classList.remove('hidden');
+      cycleRomMode() {
+        const m = ROM_MODES[(ROM_MODES.indexOf(this.progress.romMode) + 1) % 3]; this.setRomMode(m);
+        this.toast({ auto: '拼音：自動漸隱（越後面的章節越少）', always: '拼音：全程顯示', never: '拼音：全程純韓文' }[m]);
+      },
+      renderRom() {
+        const cur = this.current(); if (!cur) return;
+        const rs = this.romState(cur.stage.chapter), q = cur.q, slot = $('romSlot');
+        $('romToggleBtn').textContent = { auto: '拼音 自動', always: '拼音 顯示', never: '拼音 關' }[this.progress.romMode];
+        if (slot) {
+          if (rs === 'none' || q.type === 'listen' || (q.hideRom && !this.state.isAnswered)) slot.innerHTML = '';
+          else if (rs === 'show') slot.innerHTML = '<div id="romHint" class="text-sm text-violet-300 font-semibold">' + esc(q.romanization) + '</div>';
+          else slot.innerHTML = '<button id="peekRomBtn" data-act="peekRom" class="px-3 py-1.5 rounded-lg bg-indigoLight text-violet-300 text-xs font-bold">👀 偷看拼音</button><div id="romHint" class="hidden text-sm text-violet-300 font-semibold"></div>';
         }
+        document.querySelectorAll('.opt-rom').forEach(el => el.classList.toggle('hidden', rs !== 'show'));
       },
+      peekRom() { const h = $('romHint'); h.textContent = this.current().q.romanization; h.classList.remove('hidden'); $('peekRomBtn').classList.add('hidden'); },
 
-      openArchModal() {
-        document.getElementById('archModalTitle').textContent = '🧩 模組化多語言架構 (LANGUAGE_PACKS)';
-        document.getElementById('archModalDesc').innerHTML =
-          `K-Quest 將語言資料與遊戲引擎分離，未來新增任何語言只需擴充 <code class="text-skyGlow">LANGUAGE_PACKS</code> 物件即可。`;
-        document.getElementById('archCodePreview').textContent = JSON.stringify({
-          ko: { code: 'ko-KR', name: '韓文', unlocked: true, stages: ['listen', 'speak', 'build', 'write'] }
-        }, null, 2);
-        document.getElementById('archModal').classList.remove('hidden');
+      /* ---------- 關卡 / 複習 ---------- */
+      startStage(n) { soundFX.click(); this.stopMedia(); this.state.stage = STAGES[+n - 1]; this.progress.chapter = this.state.stage.chapter; this.save(); this.renderLesson(); this.show('viewLesson'); },
+      renderLesson() {
+        const s = this.state.stage, rs = this.romState(s.chapter), seen = new Set();
+        $('lessonNo').textContent = '第 ' + s.chapter + ' 章 ・ STAGE ' + String(s.number).padStart(2, '0'); $('lessonTitle').textContent = s.title;
+        $('lessonPoints').innerHTML = this.pointsHTML(s);
+        const words = s.questions.filter(q => { const k = bare(q.text); if (seen.has(k) || q.text.length > 24) return false; seen.add(k); return true; });
+        $('lessonWords').innerHTML = words.map(q => '<button data-act="say" data-arg="' + esc(q.say || q.text) + '" class="text-left px-3 py-2 rounded-xl bg-abyss/70 border border-indigoLight hover:border-skyGlow/60 flex items-center gap-2 min-w-0"><span class="text-skyGlow shrink-0">🔊</span><span class="min-w-0"><span class="block font-kr font-bold text-white">' + esc(q.text) + (rs === 'show' ? ' <span class="text-xs text-violet-300 font-semibold">' + esc(q.romanization) + '</span>' : '') + '</span><span class="block text-xs text-slate-400">' + esc(q.meaning) + '</span></span></button>').join('');
       },
-
-      openHangulModal() { document.getElementById('hangulModal').classList.remove('hidden'); },
-      openResetModal() { document.getElementById('resetModal').classList.remove('hidden'); },
-      closeModal(id) { document.getElementById(id).classList.add('hidden'); },
-
-      confirmResetProgress() {
-        this.state.xp = 0;
-        this.state.coins = 0;
-        this.state.hearts = 5;
-        this.state.combo = 0;
-        this.state.stageStars = {};
-        this.saveProgress();
-        this.renderHUD();
-        this.renderStages();
-        this.closeModal('resetModal');
-        this.showToast('已重設所有冒險進度！');
-      },
-
-      showToast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.remove('hidden');
-        clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
-      },
-
-      goHome() {
-        document.getElementById('viewGame').classList.add('hidden');
-        document.getElementById('viewResult').classList.add('hidden');
-        document.getElementById('viewHome').classList.remove('hidden');
-        this.renderHUD();
-        this.renderStages();
-      },
-
-      startStage(index) {
+      pointsHTML(s) { return s.points.map((t, i) => '<li class="flex gap-2.5"><span class="w-5 h-5 mt-0.5 rounded-md bg-azure/30 text-skyGlow text-xs font-black flex items-center justify-center shrink-0">' + (i + 1) + '</span><span>' + rich(t) + '</span></li>').join(''); },
+      openNotes() { const s = this.current().stage; $('notesTitle').textContent = '📘 ' + s.title; $('notesPoints').innerHTML = this.pointsHTML(s); this.openModal('notesModal'); },
+      beginStage() { this.beginSession('stage', this.state.stage.questions.map(q => q.id)); },
+      startReview() {
         soundFX.click();
-        this.state.currentStageIndex = index;
-        this.state.currentQIndex = 0;
-        this.state.sessionXP = 0;
-        this.state.sessionCoins = 0;
-        this.state.sessionCorrect = 0;
-        this.state.combo = 0;
-        this.state.maxCombo = 0;
-        if (this.state.hearts <= 0) this.state.hearts = 5;
-
-        document.getElementById('viewHome').classList.add('hidden');
-        document.getElementById('viewResult').classList.add('hidden');
-        document.getElementById('viewGame').classList.remove('hidden');
-        this.renderHUD(); // 修正：進入新關卡時連擊已歸零，HUD 需同步更新，避免殘留上一關的連擊數
-        this.renderQuestion();
+        const ids = this.dueIds().slice(0, 20);
+        if (!ids.length) { this.toast(Object.keys(this.progress.srs).length ? '今天沒有到期的錯題，複習完成！' : '錯題庫是空的，先去闖關吧！'); return; }
+        this.beginSession('review', ids);
       },
-
-      replayStage() { this.startStage(this.state.currentStageIndex); },
-
-      playNextStage() {
-        const total = LANGUAGE_PACKS[this.state.lang].stages.length;
-        this.startStage((this.state.currentStageIndex + 1) % total);
+      beginSession(mode, queue) {
+        this.stopMedia(); this.rollDay();
+        Object.assign(this.state, { mode, queue, idx: 0, combo: 0, sessionXP: 0, sessionCoins: 0, sessionCorrect: 0 });
+        this.renderHUD(); this.show('viewGame'); this.renderQuestion();
       },
+      replayStage() { if (this.state.mode === 'review') this.startReview(); else this.beginStage(); },
+      playNextStage() { this.startStage(this.state.stage.number % STAGES.length + 1); },
+      current() { return Q_INDEX.get(this.state.queue[this.state.idx]) || null; },
+      getCurrentQ() { const c = this.current(); return c && c.q; },
 
-      /**
-       * 【關鍵修復】智慧雙引擎語音播放機制 (app.speak)
-       * 1. 優先使用 window.speechSynthesis (lang: 'ko-KR')
-       * 2. 不支援、找不到韓文語音或錯誤時，自動切換 Google 翻譯 TTS
-       * 3. 連線上 Audio 也失敗時，播放柔和 Web Audio 提示音並顯示簡短提示，絕不跳出警告彈窗
-       */
-      speak(text, rate = 1.0, waveId = null) {
-        const langCode = LANGUAGE_PACKS[this.state.lang].code; // 'ko-KR'
-        const shortLang = LANGUAGE_PACKS[this.state.lang].shortCode || 'ko';
-        const waveEl = waveId ? document.getElementById(waveId) : null;
-
-        const stopWave = () => { if (waveEl) waveEl.classList.remove('wave-active'); };
-        if (waveEl) waveEl.classList.add('wave-active');
-
-        const fallbackSoftCue = () => {
-          stopWave();
-          soundFX.softCue();
-          this.showToast(`發音提示：${text}`);
-        };
-
-        const playGoogleTTS = () => {
-          try {
-            if (this.currentAudio) {
-              this.currentAudio.pause();
-              this.currentAudio = null;
-            }
-            const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${shortLang}&client=tw-ob`;
-            const audio = new Audio(url);
-            audio.playbackRate = Math.max(0.5, Math.min(2.0, rate));
-            this.currentAudio = audio;
-            audio.onended = stopWave;
-            audio.onerror = fallbackSoftCue;
-            const p = audio.play();
-            if (p && typeof p.catch === 'function') {
-              // 修正：快速連點發音時，前一段語音被 pause() 中斷會丟 AbortError，屬正常中斷，不應誤跳「發音提示」
-              p.catch((err) => { if (err && err.name === 'AbortError') return; fallbackSoftCue(); });
-            }
-          } catch (e) {
-            fallbackSoftCue();
-          }
-        };
-
-        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-          playGoogleTTS();
-          return;
-        }
-
-        try {
-          window.speechSynthesis.cancel();
-          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-          const hasKoreanVoice = voices.length === 0 || voices.some(v => v.lang && v.lang.toLowerCase().startsWith('ko'));
-          if (!hasKoreanVoice) {
-            playGoogleTTS();
-            return;
-          }
-
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = langCode;
-          utter.rate = rate;
-
-          let started = false;
-          utter.onstart = () => { started = true; };
-          utter.onend = stopWave;
-          utter.onerror = playGoogleTTS;
-
-          window.speechSynthesis.speak(utter);
-
-          // 若環境靜默阻擋 speechSynthesis，450ms 後自動切換線上 TTS
-          setTimeout(() => {
-            if (!started && !window.speechSynthesis.speaking) {
-              playGoogleTTS();
-            }
-          }, 450);
-        } catch (e) {
-          playGoogleTTS();
-        }
-      },
-
+      /* ---------- 題目 ---------- */
       renderQuestion() {
-        const pack = LANGUAGE_PACKS[this.state.lang];
-        const stage = pack.stages[this.state.currentStageIndex];
-        const q = stage.questions[this.state.currentQIndex];
-
-        this.state.isAnswered = false;
-        this.state.selectedTiles = [];
-        this.hasDrawn = false;
-
-        document.getElementById('quizProgressBar').style.width = `${(this.state.currentQIndex / stage.questions.length) * 100}%`;
-        document.getElementById('quizStepText').textContent = `${this.state.currentQIndex + 1} / ${stage.questions.length}`;
-        document.getElementById('stageMiniTitle').textContent = `關卡 ${stage.number}：${stage.title}`;
-        document.getElementById('feedbackBanner').classList.add('hidden');
-        document.getElementById('quizCard').classList.remove('animate-correct', 'animate-wrong');
-
-        const badge = document.getElementById('modeBadge');
-        const area = document.getElementById('questionArea');
-
-        if (q.type === 'listen') {
-          badge.innerHTML = '🎧 聽力模式 (Listen)';
-          badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-azure/20 border border-skyGlow/40 text-skyGlow text-xs font-bold';
-          area.innerHTML = `
-            <div class="text-center space-y-5">
-              <h2 class="text-xl sm:text-2xl font-black text-white">${q.prompt}</h2>
-              <div class="flex flex-col items-center gap-4 py-2">
-                <div class="flex items-center gap-3">
-                  <button onclick="app.speak('${q.text}', 1.0, 'listenWave')" class="btn-primary-game px-6 py-3.5 rounded-2xl text-white font-bold flex items-center gap-2">
-                    <span>🔊</span> <span>正常播放</span>
-                  </button>
-                  <button onclick="app.speak('${q.text}', 0.7, 'listenWave')" class="px-5 py-3.5 rounded-2xl bg-indigoLight hover:bg-indigoCard border border-skyGlow/40 text-skyGlow font-bold flex items-center gap-2 transition-colors">
-                    <span>🐢</span> <span>慢速 (0.7x)</span>
-                  </button>
-                </div>
-                <div id="listenWave" class="flex items-center justify-center gap-1.5 h-8">
-                  <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                ${q.options.map(opt => `
-                  <button onclick="app.checkListenAnswer('${opt}')"
-                    class="p-4 rounded-2xl bg-abyss/80 hover:bg-indigoLight border-2 border-indigoLight hover:border-skyGlow text-white font-bold text-base transition-all text-left flex items-center justify-between">
-                    <span>${opt}</span>
-                    <span class="text-slate-500 text-xs">選擇</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          `;
-          setTimeout(() => this.speak(q.text, 1.0, 'listenWave'), 300);
-        }
-
-        else if (q.type === 'speak') {
-          badge.innerHTML = '🗣️ 口說模式 (Speak)';
-          badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violetGlow/20 border border-violetGlow/40 text-violetGlow text-xs font-bold';
-          area.innerHTML = `
-            <div class="text-center space-y-5">
-              <h2 class="text-xl sm:text-2xl font-black text-white">${q.prompt}</h2>
-              <div class="bg-abyss/70 border border-indigoLight rounded-2xl p-6 inline-block min-w-[260px] space-y-2">
-                <div class="font-kr text-3xl sm:text-4xl font-black text-skyGlow">${q.text}</div>
-                <div class="text-sm text-violetGlow font-semibold">${q.romanization}</div>
-                <div class="text-xs text-slate-400">${q.meaning}</div>
-                <button onclick="app.speak('${q.text}', 0.85)" class="mt-2 px-3 py-1.5 rounded-lg bg-indigoLight text-skyGlow text-xs font-bold hover:bg-azure/30 transition-colors">
-                  🔊 聽示範發音
-                </button>
-              </div>
-              <div class="flex flex-col items-center gap-3 pt-2">
-                <button onclick="app.startSpeechRecognition()" class="btn-primary-game w-20 h-20 rounded-full text-3xl flex items-center justify-center">
-                  🎙️
-                </button>
-                <div id="speechStatus" class="text-sm font-semibold text-slate-300">點擊麥克風開始跟讀（ko-KR）</div>
-                <button onclick="app.simulateSpeakSuccess()" class="mt-1 px-4 py-2 rounded-xl bg-indigoLight hover:bg-amberGold/20 border border-amberGold/40 text-amberGold text-xs font-bold transition-colors">
-                  ✨ 模擬發音檢定（完成自我跟讀）
-                </button>
-              </div>
-            </div>
-          `;
-        }
-
-        else if (q.type === 'build') {
-          badge.innerHTML = '📖 閱讀/拼字模式 (Read & Build)';
-          badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amberGold/20 border border-amberGold/40 text-amberGold text-xs font-bold';
-          const shuffled = [...q.tiles].sort(() => Math.random() - 0.5);
-          area.innerHTML = `
-            <div class="space-y-5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-xl sm:text-2xl font-black text-white">${q.prompt}</h2>
-                <button onclick="app.toggleRomanization()" class="px-3 py-1.5 rounded-lg bg-indigoLight border border-indigoLight text-xs font-bold text-skyGlow">
-                  顯示/隱藏拼音
-                </button>
-              </div>
-              <div class="text-sm text-slate-300">
-                中文意思：<span class="font-bold text-white">${q.meaning}</span>
-                <span id="romHint" class="${this.state.showRomanization ? '' : 'hidden'} ml-2 text-violetGlow font-semibold">(${q.romanization})</span>
-              </div>
-              <div id="buildTarget" class="min-h-[72px] p-3 rounded-2xl bg-abyss/80 border-2 border-dashed border-skyGlow/40 flex flex-wrap gap-2 items-center">
-                <span class="text-slate-500 text-sm px-2">請點擊下方韓文字塊組合...</span>
-              </div>
-              <div id="buildPool" class="flex flex-wrap gap-2.5 pt-1">
-                ${shuffled.map((t, i) => `
-                  <button onclick="app.toggleTile('${t}', ${i})" id="tile-${i}"
-                    class="font-kr px-4 py-2.5 rounded-xl bg-indigoLight hover:bg-azure/30 border-2 border-indigoLight hover:border-skyGlow text-white font-bold text-lg transition-all shadow-md">
-                    ${t}
-                  </button>
-                `).join('')}
-              </div>
-              <div class="flex justify-end pt-2">
-                <button onclick="app.checkBuildAnswer()" class="btn-primary-game px-6 py-3 rounded-xl text-white font-black text-sm">
-                  檢查答案 ✓
-                </button>
-              </div>
-            </div>
-          `;
-        }
-
-        else if (q.type === 'write') {
-          badge.innerHTML = '✍️ 書寫/描寫模式 (Write)';
-          badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full bg-skyGlow/20 border border-skyGlow/40 text-skyGlow text-xs font-bold';
-          area.innerHTML = `
-            <div class="space-y-4">
-              <div class="text-center space-y-1">
-                <h2 class="text-xl sm:text-2xl font-black text-white">${q.prompt}</h2>
-                <p class="text-xs text-slate-400">拼音：<span class="text-violetGlow font-bold">${q.romanization}</span> · ${q.meaning}</p>
-              </div>
-              <div class="flex flex-col items-center gap-4">
-                <div class="relative w-full max-w-[300px] aspect-square rounded-2xl border-2 border-violetGlow/50 overflow-hidden shadow-xl">
-                  <div class="pointer-events-none absolute inset-0 flex items-center justify-center font-kr text-[180px] font-black text-skyGlow/15 select-none">
-                    ${q.targetChar}
-                  </div>
-                  <div class="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-indigoLight/70"></div>
-                  <div class="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-indigoLight/70"></div>
-                  <canvas id="writeCanvas" width="300" height="300" class="w-full h-full relative z-10"></canvas>
-                </div>
-                <div class="flex flex-wrap items-center justify-center gap-2.5">
-                  <button onclick="app.setBrush('#38BDF8')" class="w-8 h-8 rounded-full bg-skyGlow border-2 border-white shadow"></button>
-                  <button onclick="app.setBrush('#F59E0B')" class="w-8 h-8 rounded-full bg-amberGold border-2 border-transparent hover:border-white shadow"></button>
-                  <button onclick="app.setBrush('#FFFFFF')" class="w-8 h-8 rounded-full bg-white border-2 border-transparent hover:border-skyGlow shadow"></button>
-                  <button onclick="app.clearCanvas()" class="px-3.5 py-2 rounded-xl bg-indigoLight hover:bg-coralRed/25 text-xs font-bold text-slate-200 border border-indigoLight">
-                    ↺ 清除重寫
-                  </button>
-                  <button onclick="app.speak('${q.targetChar}', 0.8)" class="px-3.5 py-2 rounded-xl bg-indigoLight hover:bg-azure/25 text-xs font-bold text-skyGlow border border-skyGlow/30">
-                    🔊 聽發音
-                  </button>
-                </div>
-                <button onclick="app.checkWriteAnswer()" class="btn-primary-game px-7 py-3 rounded-xl text-white font-black text-sm">
-                  完成並核對 ✨
-                </button>
-              </div>
-            </div>
-          `;
-          setTimeout(() => this.initCanvas(), 50);
-        }
+        this.stopMedia();
+        const s = this.state, { q, stage } = this.current(), total = s.queue.length;
+        Object.assign(s, { isAnswered: false, failed: false, heardDemo: false, tiles: [], options: [], writeTries: 0 }); this.lastFeedback = null;
+        $('feedbackBanner').className = 'hidden'; $('quizCard').classList.remove('animate-correct', 'animate-wrong');
+        $('quizStepText').textContent = (s.idx + 1) + ' / ' + total; $('quizProgressBar').style.width = (s.idx / total * 100) + '%';
+        $('stageMiniTitle').textContent = s.mode === 'review' ? '錯題複習' : 'S' + stage.number + ' ' + stage.title;
+        $('modeBadge').textContent = BADGE[q.type][0]; $('modeBadge').className = 'shrink-0 px-3 py-1 rounded-full border text-xs font-bold ' + BADGE[q.type][1];
+        $('questionArea').innerHTML = this['tpl_' + q.type](q);
+        this.renderRom();
+        if (q.type === 'build') this.renderTiles();
+        if (q.type === 'write') this.initCanvas(q);
+        if (q.type === 'listen') { const id = q.id; this.autoTimer = setTimeout(() => { if (this.getCurrentQ() && this.getCurrentQ().id === id && !s.isAnswered) this.playCurrent('1'); }, 350); }
+        window.scrollTo(0, 0);
+      },
+      tplOptions(q) {
+        this.state.options = shuffle(q.options.map((text, i) => ({ text, i, rom: q.optionsRom && q.optionsRom[i] })));
+        const kr = /[가-힣ㄱ-ㅣ]/.test(q.options[0]) && !/[\u4e00-\u9fff]/.test(q.options[0]);
+        return '<div id="options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' + this.state.options.map((o, k) => '<button data-act="choose" data-arg="' + k + '" data-opt="' + o.i + '" class="option-btn text-left px-4 py-3.5 rounded-2xl bg-abyss/80 border-2 border-indigoLight hover:border-skyGlow text-white font-bold flex items-center gap-3 min-w-0"><span class="w-6 h-6 rounded-md bg-indigoLight text-slate-300 text-xs flex items-center justify-center shrink-0">' + (k + 1) + '</span><span class="min-w-0"><span class="block ' + (kr ? 'font-kr text-lg' : '') + '">' + esc(o.text) + '</span>' + (o.rom ? '<span class="opt-rom hidden block text-xs text-violet-300 font-semibold">' + esc(o.rom) + '</span>' : '') + '</span></button>').join('') + '</div>';
+      },
+      tplTitle(t) { return '<h2 id="questionPrompt" class="text-lg sm:text-2xl font-black text-white text-center">' + rich(t) + '</h2>'; },
+      tpl_listen(q) {
+        return '<div class="space-y-5">' + this.tplTitle(q.prompt) + '<div class="flex justify-center gap-3"><button id="playNormal" data-act="playCurrent" data-arg="1" class="btn-primary-game px-5 py-3.5 rounded-2xl text-white font-black">🔊 正常播放</button><button id="playSlow" data-act="playCurrent" data-arg="0.7" class="px-5 py-3.5 rounded-2xl bg-indigoLight border border-skyGlow/40 text-skyGlow font-black">🐢 慢速 0.7x</button></div><div id="wave" class="flex justify-center items-center gap-1.5 h-8">' + '<div class="wave-bar"></div>'.repeat(5) + '</div>' + this.tplOptions(q) + '</div>';
+      },
+      tpl_read(q) {
+        const kr = /[가-힣]/.test(q.stem) && !/[\u4e00-\u9fff]/.test(q.stem);
+        const cls = q.passage ? 'text-left whitespace-pre-line font-kr text-base sm:text-lg leading-relaxed text-white' : 'text-center text-2xl sm:text-3xl font-black text-skyGlow ' + (kr ? 'font-kr' : '');
+        return '<div class="space-y-4">' + this.tplTitle(q.prompt) + '<div class="bg-abyss/70 border border-indigoLight rounded-2xl p-4 sm:p-5 max-w-2xl mx-auto"><div id="stem" class="' + cls + '">' + esc(q.stem) + '</div><div id="romSlot" class="text-center mt-1.5 empty:hidden"></div></div>' + this.tplOptions(q) + '</div>';
+      },
+      tpl_build(q) {
+        this.state.pool = shuffle(q.tiles);
+        return '<div class="space-y-4">' + this.tplTitle(q.meaning) + '<p class="text-center text-xs text-slate-400">點詞塊組出韓文句子，會有用不到的詞塊。點已選的詞塊可以收回。</p><div id="romSlot" class="text-center empty:hidden"></div><div id="buildTarget" class="min-h-[68px] p-3 rounded-2xl bg-abyss/80 border-2 border-dashed border-skyGlow/40 flex flex-wrap gap-2 items-center"></div><div id="buildPool" class="flex flex-wrap justify-center gap-2.5"></div><button id="checkBuildBtn" data-act="checkBuild" class="btn-primary-game w-full sm:w-auto sm:px-10 sm:mx-auto block py-3 rounded-xl text-white font-black">檢查答案</button></div>';
+      },
+      renderTiles() {
+        const s = this.state, base = 'font-kr px-4 py-2.5 rounded-xl border-2 font-bold text-lg ';
+        $('buildTarget').innerHTML = s.tiles.length ? s.tiles.map(i => '<button data-act="toggleTile" data-arg="' + i + '" class="' + base + 'bg-azure/25 border-skyGlow text-white">' + esc(s.pool[i]) + '</button>').join('') : '<span class="text-slate-500 text-sm px-2">從下面點詞塊</span>';
+        $('buildPool').innerHTML = s.pool.map((t, i) => '<button data-act="toggleTile" data-arg="' + i + '" id="tile-' + i + '" class="' + base + 'bg-indigoLight border-indigoLight text-white ' + (s.tiles.includes(i) ? 'opacity-25' : 'hover:border-skyGlow') + '">' + esc(t) + '</button>').join('');
+      },
+      toggleTile(arg) {
+        const s = this.state, i = +arg; if (s.isAnswered) return;
+        const pos = s.tiles.indexOf(i);
+        if (pos >= 0) s.tiles.splice(pos, 1); else { s.tiles.push(i); this.speak(s.pool[i], 1); }
+        this.renderTiles();
+      },
+      checkBuild() {
+        const s = this.state, q = this.getCurrentQ(); if (s.isAnswered) return;
+        if (!s.tiles.length) return this.toast('先點詞塊組出句子');
+        const mine = s.tiles.map(i => s.pool[i]), ok = [q.text, ...(q.alts || [])].some(t => bare(t) === mine.join(''));
+        this.finishAnswer(ok, ok ? '句子正確！' : '再看一次語順', ok ? '' : '你的答案：' + mine.join(' '));
+      },
+      choose(k, el) {
+        const s = this.state, q = this.getCurrentQ(); if (s.isAnswered) return;
+        const ok = s.options[+k].i === q.answer;
+        document.querySelectorAll('.option-btn').forEach(b => { b.disabled = true; if (+b.dataset.opt === q.answer) b.classList.add('!border-emerald-400', 'bg-emerald-500/15'); });
+        if (!ok) el.classList.add('!border-coralRed', 'bg-coralRed/15');
+        this.finishAnswer(ok, ok ? '答對了！' : '答錯了', '');
       },
 
-      checkListenAnswer(val) {
+      /* ---------- 口說 ---------- */
+      tpl_speak(q) {
+        return '<div class="space-y-4 text-center">' + this.tplTitle(q.prompt) + '<div class="bg-abyss/70 border border-indigoLight rounded-2xl p-4 sm:p-5 max-w-xl mx-auto space-y-1.5"><div id="speakTarget" class="font-kr text-2xl sm:text-4xl font-black text-skyGlow">' + esc(q.text) + '</div><div id="romSlot" class="empty:hidden"></div><div class="text-sm text-slate-300">' + esc(q.meaning) + '</div><div class="flex justify-center gap-2 pt-1.5"><button id="demoBtn" data-act="playDemo" data-arg="1" class="px-3 py-2 rounded-lg bg-indigoLight text-skyGlow text-xs font-bold">🔊 聽示範</button><button data-act="playDemo" data-arg="0.7" class="px-3 py-2 rounded-lg bg-indigoLight text-skyGlow text-xs font-bold">🐢 慢速</button></div></div>'
+          + '<div><button id="micBtn" data-act="startSpeech" aria-label="開始錄音" class="btn-primary-game w-16 h-16 rounded-full text-3xl inline-flex items-center justify-center">🎙️</button><div id="speechStatus" class="text-sm font-semibold text-slate-300 mt-2.5">按麥克風後大聲唸，相似度 65% 以上過關</div></div><div id="speechResult" class="hidden"></div>'
+          + '<details id="noMic" class="max-w-xl mx-auto text-left bg-abyss/50 border border-indigoLight rounded-2xl"><summary class="cursor-pointer px-4 py-3 text-sm font-bold text-amberGold">沒有麥克風？改用文字跟讀檢核</summary><div class="px-4 pb-4 space-y-3"><div><label for="typeInput" class="block text-xs text-slate-400 mb-1.5">聽示範後，用韓文鍵盤輸入你聽到的句子</label><div class="flex gap-2"><input id="typeInput" type="text" lang="ko" autocomplete="off" autocapitalize="off" placeholder="輸入韓文" class="font-kr min-w-0 flex-1 px-3 py-2.5 rounded-xl bg-abyss border border-indigoLight text-white text-base"><button id="typeCheckBtn" data-act="checkTyped" class="px-4 rounded-xl bg-azure text-white text-sm font-black shrink-0">檢查</button></div></div><div class="border-t border-indigoLight pt-3"><p class="text-xs text-slate-400 mb-2">或聽完示範、自己唸三次後自評（XP 較少）</p><div class="flex gap-2"><button id="selfOkBtn" data-act="selfRate" data-arg="ok" class="flex-1 py-2.5 rounded-xl bg-indigoLight text-skyGlow text-sm font-bold">我唸得出來</button><button id="selfNoBtn" data-act="selfRate" data-arg="no" class="flex-1 py-2.5 rounded-xl bg-indigoLight text-rose-300 text-sm font-bold">還不熟，加入複習</button></div></div></div></details></div>';
+      },
+      playDemo(rate) { this.state.heardDemo = true; const q = this.getCurrentQ(); this.speak(q.say || q.text, +rate); },
+      startSpeech() {
+        const s = this.state, q = this.getCurrentQ(); if (s.isAnswered) return;
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const setStatus = (t, live) => { const el = $('speechStatus'); if (el) { el.textContent = t; el.className = 'text-sm font-semibold mt-2.5 ' + (live === true ? 'text-skyGlow animate-pulse' : live === false ? 'text-slate-300' : 'text-amberGold'); } };
+        if (!SR) { setStatus('這個瀏覽器不支援語音辨識，請用下面的文字跟讀檢核'); $('noMic').open = true; return; }
+        if (this.rec) { this.rec.stop(); return; } // 錄音中再按一次＝結束
+        this.stopAudio();
+        const rec = new SR(), alive = () => this.rec === rec && !s.isAnswered && this.getCurrentQ() === q; let got = false;
+        rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 5; this.rec = rec;
+        rec.onresult = (e) => { if (!alive()) return; got = true; const r = e.results[e.results.length - 1], list = []; for (let i = 0; i < r.length; i++) list.push(r[i].transcript); this.rec = null; setStatus('辨識完成', false); this.gradeSpeech(list, 'mic'); };
+        rec.onerror = (e) => { if (!alive()) return; got = true; this.rec = null;
+          const why = { 'not-allowed': '麥克風權限被關閉，請到瀏覽器設定開啟，或用文字跟讀檢核', 'service-not-allowed': '這個瀏覽器不允許語音辨識，請用下面的文字跟讀檢核', 'audio-capture': '找不到麥克風，請用下面的文字跟讀檢核', 'network': '語音辨識需要網路，離線時請用文字跟讀檢核', 'no-speech': '沒有聽到聲音，靠近麥克風再試一次' }[e.error] || '辨識沒有成功，再試一次';
+          setStatus(why); if (e.error !== 'no-speech' && e.error !== 'aborted') $('noMic').open = true; };
+        rec.onend = () => { if (alive() && !got) { this.rec = null; setStatus('沒有聽到聲音，靠近麥克風再試一次'); } };
+        try { rec.start(); setStatus('正在聽，請大聲唸出來（再按一次結束）', true); } catch (e) { this.rec = null; setStatus('麥克風無法啟動，請用下面的文字跟讀檢核'); $('noMic').open = true; }
+      },
+      checkTyped() { const v = $('typeInput').value.trim(); if (!v) return this.toast('先輸入韓文'); this.gradeSpeech([v], 'type'); },
+      gradeSpeech(list, via) {
+        const s = this.state, q = this.getCurrentQ(); if (s.isAnswered) return null;
+        const r = list.map(t => scoreKoreanSpeech(t, q.text)).sort((a, b) => b.score - a.score)[0];
+        const marks = '<div id="speechMarks" class="font-kr text-2xl font-black">' + r.chars.map(c => '<span class="' + (c.ok ? 'text-emerald-400' : 'text-coralRed underline decoration-2 underline-offset-4') + '">' + esc(c.ch) + '</span>').join('') + '</div>';
+        const box = $('speechResult'); box.className = 'max-w-xl mx-auto rounded-2xl p-4 border space-y-2 ' + (r.pass ? 'bg-emerald-500/10 border-emerald-400/50' : 'bg-coralRed/10 border-coralRed/50');
+        const verb = via === 'type' ? '你輸入' : '你念成';
+        if (r.pass) { box.innerHTML = marks + '<div class="text-sm font-bold text-emerald-300">' + verb + '：' + esc(r.spoken) + '（相似度 ' + r.score + '%）</div>'; this.finishAnswer(true, '發音過關！相似度 ' + r.score + '%', '', { half: s.failed }); }
+        else {
+          this.markFailed(false);
+          box.innerHTML = marks + '<div id="speechFail" class="text-sm font-bold text-rose-300">' + verb + '：' + esc(r.spoken || '（沒有內容）') + '（相似度 ' + r.score + '%，需達 65%）</div><div class="text-xs text-slate-300">綠色是念對的字，紅色是念歪的字。這題已加入錯題複習庫。</div><div class="flex justify-center gap-2"><button id="retrySpeakBtn" data-act="retrySpeech" data-arg="' + via + '" class="px-4 py-2.5 rounded-xl bg-azure text-white text-sm font-black">再試一次</button><button id="giveUpBtn" data-act="giveUp" class="px-4 py-2.5 rounded-xl bg-indigoLight text-slate-200 text-sm font-bold">先跳過，之後複習</button></div>';
+          box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        return r;
+      },
+      retrySpeech(via) { $('speechResult').className = 'hidden'; if (via === 'type') { $('typeInput').value = ''; $('typeInput').focus(); } else this.startSpeech(); },
+      selfRate(v) {
         if (this.state.isAnswered) return;
-        const q = this.getCurrentQ();
-        const isCorrect = val === q.answer;
-        this.showFeedback(isCorrect, isCorrect ? '聽力滿分！' : '再聽一次看看喔', `正解：${q.text}（${q.romanization}）— ${q.meaning}`);
+        if (v === 'no') return this.giveUp();
+        if (!this.state.heardDemo) return this.toast('先按「聽示範」，跟著唸過再自評');
+        this.finishAnswer(true, '自評完成', '自評的 XP 較少，有麥克風時記得再用語音檢查。', { half: true });
+      },
+      giveUp() { this.finishAnswer(false, '先記下來，之後複習', ''); },
+
+      /* ---------- 手寫 ---------- */
+      tpl_write(q) {
+        const b = 'px-3 py-2 rounded-xl bg-indigoLight text-xs font-bold ';
+        return '<div class="space-y-3"><div class="text-center">' + this.tplTitle(q.prompt) + '<div class="text-sm text-slate-300 mt-1"><span class="font-kr font-bold text-white">' + esc(q.text) + '</span> ' + esc(q.meaning) + '</div><div id="romSlot" class="empty:hidden"></div></div>'
+          + '<div class="sm:flex sm:justify-center sm:items-center sm:gap-6 space-y-3 sm:space-y-0"><div class="write-board shrink-0 sm:!mx-0"><canvas id="guideCanvas" width="640" height="640"></canvas><canvas id="writeCanvas" width="640" height="640" aria-label="手寫板"></canvas></div>'
+          + '<div class="sm:w-64 space-y-3"><div class="flex flex-wrap justify-center sm:justify-start gap-2"><button id="guideBtn" data-act="toggleGuide" class="' + b + 'text-skyGlow">👁️ 隱藏範字</button><button id="strokeBtn" data-act="toggleStrokes" class="' + b + 'text-amberGold">✍️ 筆順引導</button><button data-act="playDemo" data-arg="1" class="' + b + 'text-skyGlow">🔊 發音</button><button id="clearBtn" data-act="clearCanvas" class="' + b + 'text-slate-200">🧹 清除</button></div>'
+          + '<div id="strokePanel" class="hidden"></div><div id="writeMeter" class="hidden"></div><button id="submitWriteBtn" data-act="checkWrite" class="btn-primary-game w-full py-3 rounded-xl text-white font-black">送出檢查</button><button id="skipWriteBtn" data-act="giveUp" class="hidden w-full py-2 text-xs text-slate-400 font-bold">先跳過，之後複習</button></div></div></div>';
+      },
+      drawGuide(q) { const g = $('guideCanvas'); if (!g) return; const c = g.getContext('2d'); c.clearRect(0, 0, 640, 640); drawGlyph(c, 640, q.targetChar, 'rgba(186, 230, 253, 0.42)'); },
+      initCanvas(q) {
+        this.drawGuide(q);
+        if (document.fonts && document.fonts.load) document.fonts.load(GLYPH_FONT(100), q.targetChar).then(() => { if (this.getCurrentQ() === q) this.drawGuide(q); }).catch(() => {});
+        const c = $('writeCanvas'), ctx = c.getContext('2d'); this.ctx = ctx; this.drawing = false;
+        Object.assign(ctx, { lineCap: 'round', lineJoin: 'round', lineWidth: 30, strokeStyle: '#38BDF8', fillStyle: '#38BDF8' });
+        const pos = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * 640 / r.width, (e.clientY - r.top) * 640 / r.height]; };
+        let last = null;
+        c.addEventListener('pointerdown', (e) => { if (this.state.isAnswered) return; e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) { /* 舊瀏覽器 */ } this.drawing = true; last = pos(e); ctx.beginPath(); ctx.arc(last[0], last[1], 15, 0, 7); ctx.fill(); });
+        c.addEventListener('pointermove', (e) => { if (!this.drawing || this.state.isAnswered) return; e.preventDefault(); const p = pos(e); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; });
+      },
+      toggleGuide() { const g = $('guideCanvas'), hide = g.style.visibility !== 'hidden'; g.style.visibility = hide ? 'hidden' : ''; $('guideBtn').textContent = hide ? '👁️ 顯示範字' : '👁️ 隱藏範字'; },
+      toggleStrokes() {
+        const p = $('strokePanel'); if (!p.classList.contains('hidden')) { p.className = 'hidden'; p.innerHTML = ''; return; }
+        const parts = decomposeHangul(this.getCurrentQ().targetChar).flatMap(j => [...(DOUBLE[j] || j)]);
+        let delay = 0;
+        p.className = 'bg-abyss/70 border border-indigoLight rounded-2xl p-3';
+        p.innerHTML = '<div class="text-xs text-slate-300 mb-2">照數字順序寫：先上後下、先左後右</div><div class="flex flex-wrap justify-center sm:justify-start gap-2">' + parts.map(j => {
+          const st = STROKES[j] || [];
+          const body = st.map((pts, i) => { const d = 'M' + pts.map(a => a.join(' ')).join('L'); const o = '<path d="' + d + '" class="stroke-anim" style="animation-delay:' + (delay++ * 0.5) + 's" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'; return o + '<circle cx="' + pts[0][0] + '" cy="' + pts[0][1] + '" r="9" fill="#F59E0B"/><text x="' + pts[0][0] + '" y="' + (pts[0][1] + 4.5) + '" text-anchor="middle" font-size="13" font-weight="900" fill="#0B0F1A">' + (i + 1) + '</text>'; }).join('');
+          return '<div class="text-center"><svg viewBox="0 0 100 100" class="w-16 h-16 bg-indigoLight/60 rounded-lg" role="img" aria-label="' + j + ' 筆順">' + body + '</svg><div class="font-kr text-xs text-slate-300 mt-0.5">' + j + '</div></div>'; }).join('') + '</div>';
+      },
+      clearCanvas() { if (this.state.isAnswered || !this.ctx) return; this.ctx.clearRect(0, 0, 640, 640); $('writeMeter').className = 'hidden'; },
+      checkWrite() {
+        const s = this.state, q = this.getCurrentQ(); if (s.isAnswered) return null;
+        const r = evaluateHandwriting($('writeCanvas'), q.targetChar);
+        const msg = { empty: '還沒有寫字，請沿著範字描寫', tooLittle: '筆跡太少，請把整個字寫完', overfill: '塗得太滿了，請用筆畫寫，不要塗滿', coverage: '有些筆畫沒描到，覆蓋率要 38% 以上', precision: '筆跡偏離範字太多，精準度要 32% 以上', missing: '漏了一部分筆畫，每個部分都要寫到', shape: '筆畫位置和範字差太多，請沿著範字的筆畫寫' }[r.reason];
+        const bar = (name, v, min) => '<div><div class="flex justify-between text-xs font-bold"><span class="text-slate-300">' + name + '</span><span class="' + (v >= min ? 'text-emerald-300' : 'text-rose-300') + '">' + v + '%</span></div><div class="relative h-2 mt-1 bg-indigoLight rounded-full"><div class="h-full rounded-full ' + (v >= min ? 'bg-emerald-400' : 'bg-coralRed') + '" style="width:' + v + '%"></div><div class="absolute -top-0.5 w-0.5 h-3 bg-white" style="left:' + min + '%" title="門檻"></div></div></div>';
+        $('writeMeter').className = 'space-y-2 rounded-2xl p-3 border ' + (r.pass ? 'bg-emerald-500/10 border-emerald-400/50' : 'bg-coralRed/10 border-coralRed/50');
+        $('writeMeter').innerHTML = '<div id="writeScore" class="text-sm font-black text-white">覆蓋率 ' + r.coverage + '% ・ 精準度 ' + r.precision + '%</div>' + bar('覆蓋率（需 38%）', r.coverage, 38) + bar('精準度（需 32%）', r.precision, 32) + (msg ? '<div id="writeMsg" class="text-xs font-bold text-rose-200">' + msg + '</div>' : '');
+        if (r.pass) this.finishAnswer(true, '寫得很好！', '', { half: s.failed });
+        else { soundFX.wrong(); if (r.reason !== 'empty' && r.reason !== 'tooLittle') this.markFailed(true); $('skipWriteBtn').classList.remove('hidden'); $('writeMeter').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        return r;
       },
 
-      startSpeechRecognition() {
-        if (this.state.isAnswered) return;
-        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        const statusEl = document.getElementById('speechStatus');
-        const q = this.getCurrentQ();
-
-        if (!SpeechRec) {
-          statusEl.textContent = '此瀏覽器未支援語音辨識，請點擊下方「模擬發音檢定」。';
-          statusEl.className = 'text-sm font-semibold text-amberGold';
-          return;
-        }
-        try {
-          const rec = new SpeechRec();
-          rec.lang = LANGUAGE_PACKS[this.state.lang].code;
-          rec.interimResults = false;
-          statusEl.textContent = '🎙️ 正在聆聽您的發音...請大聲說出';
-          statusEl.className = 'text-sm font-bold text-skyGlow animate-pulse';
-          rec.onresult = (event) => {
-            const transcript = event.results[0][0].transcript.replace(/\s+/g, '');
-            statusEl.textContent = `辨識結果：「${transcript}」`;
-            this.showFeedback(true, '發音超標準！', `目標：${q.text}（${q.romanization}）`);
-          };
-          rec.onerror = () => {
-            statusEl.textContent = '無法存取麥克風，可使用下方「模擬發音檢定」繼續。';
-            statusEl.className = 'text-sm font-semibold text-amberGold';
-          };
-          rec.start();
-        } catch (e) {
-          statusEl.textContent = '麥克風未啟用，請點擊下方「模擬發音檢定」。';
-        }
+      /* ---------- 計分與 SRS ---------- */
+      markFailed(silent) { // 本題第一次答錯：進錯題庫、連擊歸零
+        const s = this.state; if (!silent) soundFX.wrong();
+        if (s.failed) return;
+        s.failed = true; s.combo = 0;
+        const id = this.getCurrentQ().id, r = this.progress.srs[id];
+        this.progress.srs[id] = { box: 0, dueAt: Date.now(), wrongCount: (r ? r.wrongCount : 0) + 1 };
+        this.save(); this.renderHUD();
       },
-
-      simulateSpeakSuccess() {
-        if (this.state.isAnswered) return;
-        const q = this.getCurrentQ();
-        this.showFeedback(true, '完成跟讀檢定！', `很棒！記得多唸幾次：${q.text}（${q.romanization}）`);
-      },
-
-      toggleRomanization() {
-        this.state.showRomanization = !this.state.showRomanization;
-        const el = document.getElementById('romHint');
-        if (el) el.classList.toggle('hidden');
-      },
-
-      toggleTile(text, idx) {
-        if (this.state.isAnswered) return;
-        this.speak(text, 0.9);
-        const btn = document.getElementById(`tile-${idx}`);
-        const pos = this.state.selectedTiles.findIndex(t => t.idx === idx);
-        if (pos > -1) {
-          this.state.selectedTiles.splice(pos, 1);
-          btn.classList.remove('opacity-40', 'border-skyGlow');
+      finishAnswer(ok, title, extra, opt = {}) {
+        const s = this.state, p = this.progress, q = this.getCurrentQ(); if (s.isAnswered) return;
+        this.rollDay(); const oldLv = this.level();
+        s.isAnswered = true;
+        if (ok) {
+          if (!s.failed) s.combo++;
+          s.sessionCorrect++;
+          const boost = s.combo >= 2 && !opt.half, xp = opt.half ? 10 : boost ? 30 : 20, coins = p.hearts === 0 ? 0 : opt.half ? 5 : boost ? 15 : 10;
+          p.xp += xp; p.coins += coins; s.sessionXP += xp; s.sessionCoins += coins; p.done[q.id] = Date.now();
+          const r = p.srs[q.id];
+          if (s.mode === 'review' && r && !s.failed) { r.box = Math.min(4, r.box + 1); r.dueAt = Date.now() + SRS_DAYS[r.box] * DAY; extra = '下次複習：' + SRS_DAYS[r.box] + ' 天後'; }
+          title += '（+' + xp + ' XP' + (coins ? '，+' + coins + ' 金幣' : '') + '）';
+          if (this.level() > oldLv) { soundFX.levelUp(); this.toast('升級到 Lv.' + this.level() + '！'); } else soundFX.correct();
+          this.confetti();
         } else {
-          this.state.selectedTiles.push({ text, idx });
-          btn.classList.add('opacity-40', 'border-skyGlow');
+          this.markFailed(false);
+          if (p.hearts > 0) { p.hearts--; if (p.hearts === 0) this.toast('愛心用完了：答對仍有 XP，但沒有金幣。完成一輪錯題複習就補滿'); }
+          extra = extra || '這題已加入錯題複習庫。';
         }
-        const container = document.getElementById('buildTarget');
-        container.innerHTML = this.state.selectedTiles.length === 0
-          ? '<span class="text-slate-500 text-sm px-2">請點擊下方韓文字塊組合...</span>'
-          : this.state.selectedTiles.map(item =>
-              `<button onclick="app.toggleTile('${item.text}', ${item.idx})" class="font-kr px-4 py-2 rounded-xl bg-azure/25 border border-skyGlow text-white font-bold text-lg">${item.text}</button>`
-            ).join('');
+        p.daily.count++;
+        if (p.daily.count === DAILY_GOAL) this.toast('今日目標 10 題達成！');
+        this.save(); this.renderHUD();
+        $('feedbackBanner').className = 'rounded-2xl p-4 border ' + (ok ? 'border-skyGlow/60 bg-azure/15' : 'border-coralRed/60 bg-coralRed/15');
+        $('feedbackIcon').className = 'w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 border ' + (ok ? 'bg-amberGold/25 border-amberGold/50 text-amberGold' : 'bg-coralRed/25 border-coralRed/50 text-coralRed');
+        $('feedbackIcon').textContent = ok ? '✓' : '✕';
+        if (q.type === 'write') { $('submitWriteBtn').classList.add('hidden'); $('skipWriteBtn').classList.add('hidden'); }
+        $('feedbackTitle').className = 'font-black text-base ' + (ok ? 'text-skyGlow' : 'text-rose-300'); $('feedbackTitle').textContent = title;
+        $('nextQuestionBtn').className = 'shrink-0 px-6 py-3 rounded-xl font-black text-sm ' + (ok ? 'btn-gold-game text-abyss' : 'bg-coralRed text-white hover:brightness-110');
+        $('nextQuestionBtn').textContent = s.idx + 1 < s.queue.length ? '下一題 →' : '看結果 →';
+        this.lastFeedback = extra; this.renderFeedbackDesc(); this.renderRom();
+        $('quizCard').classList.add(ok ? 'animate-correct' : 'animate-wrong');
+        $('nextQuestionBtn').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       },
-
-      checkBuildAnswer() {
-        if (this.state.isAnswered) return;
-        const q = this.getCurrentQ();
-        const userStr = this.state.selectedTiles.map(t => t.text).join('').replace(/\s+/g, '');
-        const isCorrect = userStr === q.text.replace(/\s+/g, '');
-        this.showFeedback(isCorrect, isCorrect ? '拼字完全正確！' : '順序有點不一樣喔', `正解：${q.text}（${q.romanization}）`);
+      renderFeedbackDesc() {
+        const { q, stage } = this.current(), rom = this.romState(stage.chapter) !== 'none';
+        $('feedbackDesc').innerHTML = '<div><button data-act="say" data-arg="' + esc(q.say || q.text) + '" aria-label="播放" class="mr-1">🔊</button><span class="font-kr font-bold text-white">' + esc(q.text) + '</span>' + (rom ? ' <span class="text-violet-300">' + esc(q.romanization) + '</span>' : '') + '</div><div class="text-slate-300">' + esc(q.meaning) + '</div><div id="feedbackTip">💡 ' + rich(q.tip) + '</div>' + (this.lastFeedback ? '<div class="text-xs text-amberGold">' + esc(this.lastFeedback) + '</div>' : '');
       },
-
-      initCanvas() {
-        const canvas = document.getElementById('writeCanvas');
-        if (!canvas) return;
-        this.canvasCtx = canvas.getContext('2d');
-        this.canvasCtx.lineCap = 'round';
-        this.canvasCtx.lineJoin = 'round';
-        this.canvasCtx.lineWidth = 10;
-
-        const getPos = (e) => {
-          const rect = canvas.getBoundingClientRect();
-          const cx = e.touches ? e.touches[0].clientX : e.clientX;
-          const cy = e.touches ? e.touches[0].clientY : e.clientY;
-          return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
-        };
-        const start = (e) => { e.preventDefault(); this.isDrawing = true; this.hasDrawn = true; const p = getPos(e); this.canvasCtx.beginPath(); this.canvasCtx.moveTo(p.x, p.y); };
-        const move = (e) => { if (!this.isDrawing) return; e.preventDefault(); const p = getPos(e); this.canvasCtx.strokeStyle = this.brushColor; this.canvasCtx.lineTo(p.x, p.y); this.canvasCtx.stroke(); };
-        const end = () => { this.isDrawing = false; };
-
-        canvas.addEventListener('mousedown', start);
-        canvas.addEventListener('mousemove', move);
-        window.addEventListener('mouseup', end);
-        canvas.addEventListener('touchstart', start, { passive: false });
-        canvas.addEventListener('touchmove', move, { passive: false });
-        canvas.addEventListener('touchend', end);
+      nextQuestion() { const s = this.state; if (!s.isAnswered || !s.queue.length) return; if (s.idx + 1 < s.queue.length) { s.idx++; this.renderQuestion(); } else this.finishSession(); },
+      finishSession() {
+        this.stopMedia();
+        const s = this.state, p = this.progress, total = s.queue.length, acc = Math.round(s.sessionCorrect / total * 100), review = s.mode === 'review';
+        const stars = acc >= 90 ? 3 : acc >= 70 ? 2 : acc >= 50 ? 1 : 0;
+        if (review) p.hearts = 5; else { p.stars[s.stage.id] = Math.max(stars, p.stars[s.stage.id] || 0); p.hearts = Math.min(5, p.hearts + 1); }
+        soundFX.levelUp(); this.save(); this.renderHUD();
+        const due = this.dueIds().length;
+        $('resultTitle').textContent = review ? '複習完成！' : stars ? '關卡完成！' : '再練一次會更熟';
+        $('resultStageName').textContent = review ? '複習了 ' + total + ' 題，愛心已補滿' : 'STAGE ' + s.stage.number + '：' + s.stage.title;
+        $('resultStars').classList.toggle('hidden', review);
+        $('resultStars').innerHTML = [1, 2, 3].map(n => '<span class="' + (n <= stars ? 'text-amberGold' : 'text-slate-700') + '">★</span>').join('');
+        $('resXP').textContent = s.sessionXP; $('resAcc').textContent = acc; $('resCoins').textContent = s.sessionCoins;
+        $('resultHint').textContent = (review ? '' : '正確率 50%、70%、90% 各得一顆星。') + (due ? '錯題複習庫還有 ' + due + ' 題待複習。' : '目前沒有待複習的錯題。');
+        $('resReplay').textContent = review ? '🧠 繼續複習' : '↺ 再練一次'; $('resReplay').classList.toggle('hidden', review && !due); $('resNext').classList.toggle('hidden', review || s.stage.number === STAGES.length);
+        this.show('viewResult');
       },
-
-      setBrush(color) { this.brushColor = color; soundFX.click(); },
-      clearCanvas() {
-        const canvas = document.getElementById('writeCanvas');
-        if (canvas && this.canvasCtx) { this.canvasCtx.clearRect(0, 0, canvas.width, canvas.height); this.hasDrawn = false; }
-      },
-      checkWriteAnswer() {
-        if (this.state.isAnswered) return;
-        const q = this.getCurrentQ();
-        if (!this.hasDrawn) { this.showToast('請先在畫板上描寫韓文字喔！'); return; }
-        this.showFeedback(true, '書寫完成！筆觸超棒！', `目標字元：「${q.targetChar}」（${q.romanization}）— ${q.meaning}`);
-      },
-
-      getCurrentQ() {
-        return LANGUAGE_PACKS[this.state.lang].stages[this.state.currentStageIndex].questions[this.state.currentQIndex];
-      },
-
-      showFeedback(isCorrect, title, desc) {
-        this.state.isAnswered = true;
-        const banner = document.getElementById('feedbackBanner');
-        const icon = document.getElementById('feedbackIcon');
-        const titleEl = document.getElementById('feedbackTitle');
-        const descEl = document.getElementById('feedbackDesc');
-        const nextBtn = document.getElementById('nextQuestionBtn');
-        const card = document.getElementById('quizCard');
-        const oldLevel = this.getLevel();
-
-        banner.classList.remove('hidden');
-
-        if (isCorrect) {
-          this.state.sessionCorrect++;
-          this.state.combo++;
-          if (this.state.combo > this.state.maxCombo) this.state.maxCombo = this.state.combo;
-          const gainedXP = 20 + (this.state.combo >= 2 ? 10 : 0);
-          const gainedCoins = 10 + (this.state.combo >= 2 ? 5 : 0);
-          this.state.sessionXP += gainedXP;
-          this.state.sessionCoins += gainedCoins;
-          this.state.xp += gainedXP;
-          this.state.coins += gainedCoins;
-
-          if (this.getLevel() > oldLevel) {
-            soundFX.levelUp();
-            this.showToast(`🎉 恭喜升級到 Lv.${this.getLevel()}！`);
-          } else {
-            soundFX.correct();
-          }
-
-          banner.className = 'rounded-2xl p-4 sm:p-5 border border-skyGlow/60 bg-azure/15 transition-all';
-          icon.className = 'w-10 h-10 rounded-xl bg-amberGold/25 border border-amberGold/50 text-amberGold flex items-center justify-center text-xl shrink-0';
-          icon.textContent = '✨';
-          titleEl.className = 'font-black text-base sm:text-lg text-skyGlow';
-          titleEl.textContent = `${title} (+${gainedXP} XP, +${gainedCoins} 🪙)`;
-          nextBtn.className = 'btn-gold-game px-6 py-3 rounded-xl font-black text-sm text-abyss shrink-0';
-          card.classList.add('animate-correct');
-          this.spawnConfetti();
-        } else {
-          soundFX.wrong();
-          this.state.combo = 0;
-          if (this.state.hearts > 0) this.state.hearts--;
-
-          banner.className = 'rounded-2xl p-4 sm:p-5 border border-coralRed/60 bg-coralRed/15 transition-all';
-          icon.className = 'w-10 h-10 rounded-xl bg-coralRed/25 border border-coralRed/50 text-coralRed flex items-center justify-center text-xl shrink-0';
-          icon.textContent = '✕';
-          titleEl.className = 'font-black text-base sm:text-lg text-coralRed';
-          titleEl.textContent = title;
-          nextBtn.className = 'px-6 py-3 rounded-xl font-black text-sm text-white bg-coralRed hover:brightness-110 shrink-0';
-          card.classList.add('animate-wrong');
-        }
-
-        descEl.textContent = desc;
-        this.saveProgress();
-        this.renderHUD();
-      },
-
-      spawnConfetti() {
+      confetti() {
         const colors = ['#38BDF8', '#F59E0B', '#8B5CF6', '#3B82F6'];
-        for (let i = 0; i < 16; i++) {
-          const dot = document.createElement('div');
-          dot.className = 'confetti-dot rounded-full';
-          dot.style.width = `${6 + Math.random() * 8}px`;
-          dot.style.height = dot.style.width;
-          dot.style.backgroundColor = colors[i % colors.length];
-          dot.style.left = `${30 + Math.random() * 40}vw`;
-          dot.style.top = `${55 + Math.random() * 15}vh`;
-          document.body.appendChild(dot);
-          setTimeout(() => dot.remove(), 950);
-        }
+        for (let i = 0; i < 14; i++) { const d = document.createElement('div'), z = 6 + Math.random() * 8; d.className = 'confetti-dot rounded-full'; d.style.cssText = 'width:' + z + 'px;height:' + z + 'px;background:' + colors[i % 4] + ';left:' + (30 + Math.random() * 40) + 'vw;top:' + (55 + Math.random() * 15) + 'vh'; document.body.appendChild(d); setTimeout(() => d.remove(), 950); }
       },
 
-      nextQuestion() {
-        const stage = LANGUAGE_PACKS[this.state.lang].stages[this.state.currentStageIndex];
-        if (this.state.currentQIndex + 1 < stage.questions.length) {
-          this.state.currentQIndex++;
-          this.renderQuestion();
-        } else {
-          this.finishStage();
-        }
+      /* ---------- 語音播放：系統韓文語音優先，沒有就用 Google TTS ---------- */
+      stopAudio() { clearTimeout(this.autoTimer); clearTimeout(this.ttsTimer); this.speakToken = (this.speakToken || 0) + 1; if (this.audio) { this.audio.pause(); this.audio = null; } if ('speechSynthesis' in window) window.speechSynthesis.cancel(); const w = $('wave'); if (w) w.classList.remove('wave-active'); },
+      stopMedia() { this.stopAudio(); if (this.rec) { const r = this.rec; this.rec = null; try { r.abort(); } catch (e) { /* 已結束 */ } } },
+      playCurrent(rate) { const q = this.getCurrentQ(); if (q) this.speak(q.say || q.text, +rate, 'wave'); },
+      say(text) { this.speak(text, 0.9); },
+      speak(text, rate = 1, waveId = null) {
+        this.stopAudio();
+        const token = this.speakToken, live = () => token === this.speakToken, wave = waveId && $(waveId);
+        const stopWave = () => { if (wave) wave.classList.remove('wave-active'); };
+        if (wave) wave.classList.add('wave-active');
+        const fail = () => { if (!live()) return; stopWave(); soundFX.softCue(); this.toast('目前無法播放發音，請檢查網路或音量'); };
+        let used = false;
+        const google = () => {
+          if (used || !live()) return; used = true;
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          const a = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=ko&client=tw-ob');
+          a.playbackRate = rate; this.audio = a; a.onended = stopWave; a.onerror = fail;
+          const p = a.play(); if (p && p.catch) p.catch((err) => { if (err && err.name === 'AbortError') return; fail(); }); // 連點時前一段被中斷屬正常
+        };
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return google();
+        const voices = window.speechSynthesis.getVoices(), ko = voices.find(v => /^ko/i.test(v.lang || ''));
+        if (voices.length && !ko) return google();
+        const u = new SpeechSynthesisUtterance(text); let started = false;
+        u.lang = 'ko-KR'; if (ko) u.voice = ko; u.rate = rate;
+        u.onstart = () => { started = true; }; u.onend = () => { if (live()) stopWave(); }; u.onerror = () => { if (live()) google(); };
+        window.speechSynthesis.speak(u);
+        this.ttsTimer = setTimeout(() => { if (!started) google(); }, 700);
       },
 
-      finishStage() {
-        soundFX.levelUp();
-        const stage = LANGUAGE_PACKS[this.state.lang].stages[this.state.currentStageIndex];
-        const acc = Math.round((this.state.sessionCorrect / stage.questions.length) * 100);
-        const stars = acc >= 100 ? 3 : acc >= 75 ? 2 : 1;
+      /* ---------- 40 音表與其他彈窗 ---------- */
+      openHangulModal() { soundFX.click(); this.setHangulTab(this.hangulTab || 'basicC'); this.openModal('hangulModal'); },
+      setHangulTab(key) {
+        this.hangulTab = key; const t = HANGUL[key], cell = 'rounded-xl bg-abyss/80 border border-indigoLight hover:border-skyGlow/60 transition-colors ';
+        $('hangulTabs').innerHTML = Object.entries(HANGUL).map(([k, v]) => '<button role="tab" aria-selected="' + (k === key) + '" data-act="setHangulTab" data-arg="' + k + '" class="px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold ' + (k === key ? CHAPTER_ON : 'bg-indigoCard border-indigoLight text-slate-300') + '">' + v.label + (v.items ? ' ' + v.items.length : '') + '</button>').join('');
+        const note = '<p class="text-xs sm:text-sm text-slate-300 mb-4">' + t.note + '</p>';
+        if (t.items) $('hangulBody').innerHTML = note + '<div id="hangulGrid" class="grid grid-cols-4 sm:grid-cols-5 gap-2.5">' + t.items.map(i => '<button data-act="say" data-arg="' + i.say + '" class="hangul-cell p-2.5 text-center ' + cell + '"><span class="block font-kr text-3xl font-black text-skyGlow">' + i.char + '</span><span class="block text-xs font-bold text-slate-200 mt-1">' + i.rom + '</span><span class="block text-[11px] text-slate-400">' + (i.name === i.say ? i.say : i.name) + '</span></button>').join('') + '</div>';
+        else $('hangulBody').innerHTML = note + '<div class="grid sm:grid-cols-2 gap-2.5">' + t.rules.map(r => '<button data-act="say" data-arg="' + r[3] + '" class="hangul-cell p-3 text-left flex items-center gap-3 ' + cell + '"><span class="font-kr text-3xl font-black text-skyGlow w-10 text-center shrink-0">' + r[0] + '</span><span class="min-w-0"><span class="block text-sm font-bold text-white">發 ' + r[1] + '：<span class="font-kr">' + r[2] + '</span></span><span class="block text-xs text-slate-300">例：<span class="font-kr font-bold">' + r[3] + '</span>（' + r[4] + '）</span></span></button>').join('') + '</div><h4 class="text-sm font-bold text-amberGold mt-5 mb-2">常見音變</h4><div class="grid sm:grid-cols-2 gap-2.5">' + t.links.map(r => '<button data-act="say" data-arg="' + r[2] + '" class="p-3 text-left ' + cell + '"><span class="block text-sm font-bold text-white">' + r[0] + '<span class="text-xs text-slate-400 font-semibold ml-2">' + r[1] + '</span></span><span class="block font-kr text-sm text-skyGlow mt-1">' + r[2] + ' → [' + r[3] + ']</span></button>').join('') + '</div>';
+        $('hangulBody').scrollTop = 0;
+      },
+      openArchModal() { $('langList').innerHTML = [['🇰🇷 韓文', '6 章 24 關 312 題', true], ['🇯🇵 日文', '尚未開放'], ['🇺🇸 英文', '尚未開放']].map(l => '<div class="flex justify-between px-4 py-3 rounded-xl bg-abyss/70 border border-indigoLight text-sm font-bold"><span class="text-white">' + l[0] + '</span><span class="' + (l[2] ? 'text-skyGlow' : 'text-slate-500') + '">' + l[1] + '</span></div>').join(''); this.openModal('archModal'); },
+      openResetModal() { this.openModal('resetModal'); },
+      confirmResetProgress() { const rom = this.progress.romMode; this.progress = this.blank(); this.progress.romMode = rom; this.state.combo = 0; this.save(); this.renderHome(); this.closeModal('resetModal'); this.toast('進度已重設'); },
 
-        if (stars > (this.state.stageStars[stage.id] || 0)) {
-          this.state.stageStars[stage.id] = stars;
-        }
-        this.saveProgress();
-        this.renderHUD();
-
-        document.getElementById('viewGame').classList.add('hidden');
-        document.getElementById('viewResult').classList.remove('hidden');
-        document.getElementById('resultStageName').textContent = `關卡 ${stage.number}：${stage.title}`;
-        document.getElementById('resXP').textContent = this.state.sessionXP;
-        document.getElementById('resAcc').textContent = acc;
-        document.getElementById('resCoins').textContent = this.state.sessionCoins;
-        document.getElementById('resultStars').innerHTML = [1, 2, 3].map(n =>
-          `<span class="${n <= stars ? 'text-amberGold drop-shadow-[0_0_12px_rgba(245,158,11,0.7)]' : 'text-slate-700'}">★</span>`
-        ).join('');
+      onKey(e) {
+        const open = document.querySelector('[data-modal]:not(.hidden)');
+        if (e.key === 'Escape') { if (open) this.closeModal(open.id); return; }
+        if (open || $('viewGame').classList.contains('hidden') || e.isComposing) return;
+        if (e.target.id === 'typeInput') { if (e.key === 'Enter') { e.preventDefault(); this.checkTyped(); } return; }
+        if (/^[1-4]$/.test(e.key) && !this.state.isAnswered) { const b = document.querySelectorAll('.option-btn')[+e.key - 1]; if (b) b.click(); }
+        else if (e.key === 'Enter' && this.state.isAnswered && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.nextQuestion(); }
       }
     };
-
-    window.onload = () => app.init();
+    window.app = app;
+    app.init();
   </script>
 </body>
 </html>
