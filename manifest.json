@@ -1,7 +1,7 @@
 {
-  "name": "K-Quest 韓語冒險",
+  "name": "K-Quest 雙語冒險",
   "short_name": "K-Quest",
-  "description": "從 40 音到 TOPIK I：6 章 24 關 312 題，聽說讀寫闖關學韓語",
+  "description": "韓語從 40 音到 TOPIK I、英語從自然發音到 TOEIC：雙語 48 關 624 題，聽說讀寫闖關學習",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",

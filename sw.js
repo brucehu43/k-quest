@@ -1,10 +1,11 @@
 /* K-Quest service worker：預先快取全部本機資源；程式與題庫網路優先，圖示快取優先 */
-const CACHE = 'kquest-v2.0.0';
+const CACHE = 'kquest-v2.5.0';
 const CORE = [
   './',
   './index.html',
   './styles.css',
   './curriculum-ko.js',
+  './curriculum-en.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
