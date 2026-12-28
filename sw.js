@@ -1,5 +1,5 @@
 /* K-Quest service worker：預先快取全部本機資源；程式與題庫網路優先，圖示快取優先 */
-const CACHE = 'kquest-v2.5.0';
+const CACHE = 'kquest-v2.5.1';
 const CORE = [
   './',
   './index.html',

@@ -231,7 +231,7 @@
       <div class="flex flex-wrap items-center gap-2 pt-2 text-xs">
         <button data-act="openArchModal" class="px-3 py-2 rounded-lg bg-indigoLight/80 hover:bg-violetGlow/25 border border-violetGlow/30 text-violet-300 font-semibold">🌍 學習語言</button>
         <button data-act="openResetModal" class="px-3 py-2 rounded-lg bg-indigoLight/80 hover:bg-coralRed/20 border border-coralRed/30 text-rose-300 font-semibold">↺ 重設進度</button>
-        <span class="text-slate-500 ml-auto">v2.5.0</span>
+        <span class="text-slate-500 ml-auto">v2.5.1</span>
       </div>
     </section>
 
@@ -540,17 +540,56 @@
       stages.forEach(s => s.questions.forEach(q => index.set(q.id, { q, stage: s })));
       return { curr, stages, index, ...conf };
     };
+    /* 語音挑選（v2.5.1）：排除 macOS／iOS 的 novelty 與 Eloquence 怪聲，優先挑自然的美式英文與韓文語音 */
+    const VOICE_BAD = ['Albert', 'Bad News', 'Bahh', 'Bells', 'Boing', 'Bubbles', 'Cellos', 'Eddy', 'Flo', 'Fred', 'Good News', 'Grandma', 'Grandpa', 'Jester', 'Junior', 'Kathy', 'Organ', 'Ralph', 'Reed', 'Rocko', 'Sandy', 'Shelley', 'Superstar', 'Trinoids', 'Whisper', 'Wobble', 'Zarvox', 'eSpeak', 'Novelty'];
+    const VOICE_BAD_RE = VOICE_BAD.map(b => new RegExp('(^|[^a-z])' + b.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)'));
+    const voiceName = (v) => String((v && v.name) || '');
+    const voiceLang = (v) => String((v && v.lang) || '').replace(/_/g, '-').toLowerCase();
+    const isBadVoice = (v) => { const n = voiceName(v).toLowerCase(); return VOICE_BAD_RE.some(re => re.test(n)); };
+    function pickVoice(voices, lang) {
+      const list = (Array.isArray(voices) ? voices : []).filter(v => v && !isBadVoice(v));
+      const want = String(lang || '').toLowerCase();
+      const scoreEn = (v) => {
+        const n = voiceName(v), lg = voiceLang(v);
+        if (!(lg === 'en' || lg.startsWith('en-'))) return -1;
+        if (lg === 'en-us') {
+          if (/google us english/i.test(n)) return 1000;
+          if (/microsoft\s+(aria|jenny|guy|ava|andrew|brian|emma|christopher|eric|michelle|steffan)\b.*online.*natural/i.test(n)) return 990;
+          if (/siri/i.test(n)) return 980;
+          if (/premium|enhanced/i.test(n)) return 970;
+          if (/(^|[^a-z])(samantha|ava|zoe|allison|alex|nicky|aaron|evan|nathan)([^a-z]|$)/i.test(n)) return 800;
+          if (/microsoft\s+(aria|jenny|guy|zira|david)\b/i.test(n)) return 790;
+          return v.default ? 620 : 600;
+        }
+        return (/google uk english|daniel|karen|serena/i.test(n) ? 340 : 300) + (v.default ? 5 : 0);
+      };
+      const scoreKo = (v) => {
+        const n = voiceName(v), lg = voiceLang(v);
+        if (!(lg === 'ko' || lg.startsWith('ko-'))) return -1;
+        if (/google\s*한국의/i.test(n)) return 1000;
+        if (/microsoft\s+sunhi/i.test(n)) return 980;
+        if (/yuna/i.test(n)) return /enhanced|premium/i.test(n) ? 970 : 900;
+        if (/(^|[^a-z])(sora|minsu|jina)([^a-z]|$)/i.test(n)) return 880;
+        return v.default ? 620 : 600;
+      };
+      const scorer = want === 'en' || want.startsWith('en-') ? scoreEn : want === 'ko' || want.startsWith('ko-') ? scoreKo : null;
+      if (!scorer) return null;
+      let best = null, bestScore = -1;
+      for (const v of list) { const sc = scorer(v); if (sc > bestScore) { bestScore = sc; best = v; } }
+      return bestScore < 0 ? null : best;
+    }
+    window.pickVoice = pickVoice;
     const PACKS = {
       ko: makePack(window.KQUEST_CURRICULUM_KO, {
         name: '韓文', adventure: '韓語冒險', glyph: '한', desc: '6 章 24 關，從 40 音練到 TOPIK I。', locale: 'ko-KR', tts: 'ko', slow: '0.7', font: 'font-kr', romFont: '', wordMax: 24,
         rom: '拼音', romOff: '純韓文', sheetBtn: '🔤 40音', sheetTitle: '🔤 韓文 40 音速查表', sheetDesc: '點任一張卡片就會播放韓語發音', firstTab: 'basicC', sheet: () => HANGUL,
-        voice: (v) => v.find(x => /^ko/i.test(x.lang || '')), norm: (s) => bare(s), join: (t) => t.join(' '), score: (t, target) => scoreKoreanSpeech(t, target),
+        voice: (v) => pickVoice(v, 'ko'), norm: (s) => bare(s), join: (t) => t.join(' '), score: (t, target) => scoreKoreanSpeech(t, target),
         markNote: '綠色是念對的字，紅色是念歪的字。', typeHint: '聽示範後，用韓文鍵盤輸入你聽到的句子', speakSize: 'text-2xl sm:text-4xl'
       }),
       en: makePack(window.KQUEST_CURRICULUM_EN, {
-        name: '英文', adventure: '英語冒險', glyph: 'Aa', desc: '6 章 24 關，從自然發音練到 TOEIC。', locale: 'en-US', tts: 'en', slow: '0.75', font: 'font-en', romFont: 'font-ipa', wordMax: 48,
+        name: '英文', adventure: '英語冒險', glyph: 'Aa', desc: '6 章 24 關，從自然發音練到 TOEIC。', locale: 'en-US', tts: 'en-US', slow: '0.75', font: 'font-en', romFont: 'font-ipa', wordMax: 48,
         rom: '音標', romOff: '純英文', sheetBtn: '🔤 音標', sheetTitle: '🔤 英文音標速查表', sheetDesc: '音標、連音與不規則動詞，點一下就播放美式發音', firstTab: 'pairs', sheet: () => PHONICS,
-        voice: (v) => v.find(x => /^en[-_]US/i.test(x.lang || '')) || v.find(x => /^en/i.test(x.lang || '')), norm: enPlain, join: enJoin, score: (t, target, via) => scoreEnglishSpeech(t, target, { strict: via === 'type' }),
+        voice: (v) => pickVoice(v, 'en'), norm: enPlain, join: enJoin, score: (t, target, via) => scoreEnglishSpeech(t, target, { strict: via === 'type' }),
         markNote: '綠色是念對的單字，紅色是漏念或念歪的單字。', typeHint: '聽示範後，輸入你聽到的英文句子', speakSize: 'text-xl sm:text-3xl'
       })
     };
@@ -741,6 +780,7 @@
       state: { mode: 'stage', stage: STAGES[0], queue: [], idx: 0, combo: 0, sessionXP: 0, sessionCoins: 0, sessionCorrect: 0, tiles: [], options: [], isAnswered: true, failed: false, heardDemo: false },
 
       init() {
+        if ('speechSynthesis' in window) { try { window.speechSynthesis.getVoices(); window.speechSynthesis.addEventListener('voiceschanged', () => { window.speechSynthesis.getVoices(); }); } catch (e) { /* 不支援語音清單時播放會改走備援 */ } }
         this.loadProgress();
         let saved = 'ko'; try { saved = localStorage.getItem(this.langKey); } catch (e) { /* 無法讀取時用韓文 */ }
         if (saved === 'en') { usePack('en'); this.state.stage = STAGES[0]; }
@@ -1224,7 +1264,7 @@
         const voices = window.speechSynthesis.getVoices(), voice = PACK.voice(voices);
         if (voices.length && !voice) return google();
         const u = new SpeechSynthesisUtterance(text); let started = false;
-        u.lang = PACK.locale; if (voice) u.voice = voice; u.rate = rate;
+        u.lang = PACK.locale; if (voice) u.voice = voice; u.rate = rate; u.pitch = 1;
         u.onstart = () => { started = true; }; u.onend = () => { if (live()) stopWave(); }; u.onerror = () => { if (live()) google(); };
         window.speechSynthesis.speak(u);
         this.ttsTimer = setTimeout(() => { if (!started) google(); }, 700);
